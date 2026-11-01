@@ -5,7 +5,11 @@ status: Done
 assignee:
   - codex
 created_date: '2026-10-25T13:54:00Z'
+<<<<<<< HEAD
 updated_date: '2026-11-12T22:29:00Z'
+=======
+updated_date: '2026-10-29T17:11:00Z'
+>>>>>>> d39d8fa (Update Tasks)
 labels:
   - roadmap
   - next
@@ -82,7 +86,7 @@ GHA currently identifies cleanup candidates through commit reachability, so bran
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [x] #1 Roadmap is mapped and current
-- [ ] #2 CI passes, test coverage is 95%+
+- [x] #2 CI passes, test coverage is 95%+
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -96,5 +100,11 @@ User clarification: provide one bulk operation for local branches and leftover w
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Bulk correction verified locally: --all --local discovers a complete bounded snapshot, auto-plans eligible worktrees and revalidates only the pending branch, so the batch continues after prior deletions. Historical merged PRs work after origin auto-deletion; optional origin cleanup reports missing refs as absent without requiring protection for that missing ref. Named force still needs an explicit checkout path and exact confirmation. make check passed at 95.2% coverage. Live read-only bulk preview found 20 planned local deletions and 13 retained entries; no real cleanup ran. Updated PR head must pass hosted CI.
+Merged as PR #38 on 2026-10-29. Go CI run 40876583657 passed Build and Test for exact head 1676f80098b31e2f0758593c75f88e83a26dd966; local make check passed lint, race tests and 95.2% coverage. Live bulk cleanup removed 20 eligible branches; separately approved named force cleanup removed six further branches and two worktrees. Conservative retained cases informed dashboard requirements recorded under TASK-014.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Delivered bulk local branch and worktree cleanup with fresh merged-PR evidence, complete dry-run plans, per-branch effects and recovery, optional origin deletion, and exact named force confirmation. PR #38 merged after passing CI; coverage 95.2%. Richer explanations for retained branches are recorded for dashboard evaluation in TASK-014.
+<!-- SECTION:FINAL_SUMMARY:END -->

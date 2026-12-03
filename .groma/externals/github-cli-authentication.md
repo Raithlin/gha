@@ -1,10 +1,10 @@
 ---
 type: C4 System
-title: GitHub CLI authentication
+title: GitHub CLI
 status: stable
 groma:
   id: github-cli-authentication
-  technology: gh auth token subprocess
+  technology: gh auth token and gh api subprocesses
 ---
 
-Optional installed GitHub CLI used only to obtain an existing authenticated token when GHA_GITHUB_TOKEN is empty. Ordinary provider calls use GHA HTTP adapters rather than routing through gh.
+The installed GitHub CLI provides an authenticated token fallback when GHA_GITHUB_TOKEN is empty. Checkout repository creation uses gh api for authenticated repository preflight, creation, and default branch selection. Other provider workflows use the GHA HTTP adapters.

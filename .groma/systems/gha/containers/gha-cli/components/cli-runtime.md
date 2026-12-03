@@ -41,3 +41,4 @@ The executable loads configuration and constructs GitHub, branch, review, releas
 | [internal/commands/root.go](../../../../../../internal/commands/root.go) | [internal/commands/tag.go](../../../../../../internal/commands/tag.go) | Registers tag publication | Cobra command construction |
 | [internal/commands/root.go](../../../../../../internal/commands/root.go) | [internal/commands/agent.go](../../../../../../internal/commands/agent.go) | Registers guidance management | Cobra command construction |
 | [internal/commands/root.go](../../../../../../internal/commands/root.go) | [internal/commands/update.go](../../../../../../internal/commands/update.go) | Registers guidance refresh | Cobra command construction |
+| [internal/commands/root.go](../../../../../../internal/commands/root.go) | [internal/commands/repo_create.go](../../../../../../internal/commands/repo_create.go) | Registers repository creation | Cobra command construction |

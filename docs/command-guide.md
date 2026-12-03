@@ -144,6 +144,38 @@ default; use `--dry-run` to preview. This command does not update the GHA
 executable; update that through its installation method first. Structured
 results report `compatibility_state` and any `missing_capabilities`.
 
+## Create a GitHub repository from a checkout
+
+Use `gha repo create` to preview the GitHub repository and local Git changes
+together. For basic creation or cloning, use
+[`gh repo create`](https://cli.github.com/manual/gh_repo_create).
+
+```sh
+gha repo create OWNER/NAME --path . --visibility private \
+  --branch topic --default-branch main --dry-run --format json
+```
+
+The preview checks the selected working tree, committed local branch, proposed
+rename, existing `origin`, Git URL rewrites, and the GitHub name. The GitHub
+check uses the authenticated `gh` account on github.com. A name that GitHub
+hides from that account may return the same 404 as an unused name. GitHub
+enforces availability and permissions during creation.
+
+Replace `--dry-run` with `--confirm` to repeat preflight and apply the plan.
+The command creates an empty public or private repository, adds its HTTPS URL
+as `origin`, publishes the selected commit to the requested default branch,
+sets the local branch's upstream, and sets GitHub's default. Git must be
+configured to authenticate HTTPS pushes. In the example, `topic` remains the
+local branch and tracks `origin/main`. Add `--rename-local trunk` to name the
+local branch `trunk`. An existing `origin` blocks changes.
+
+JSON schema version 1 returns the explicit targets, selected commit, preflight
+readiness, and a `steps` array with each effect and outcome. Outcomes are
+`planned`, `completed`, `skipped`, `failed`, or `not_run`. A failed preflight or
+write exits nonzero. Inspect the completed steps and the `recovery` field before
+retrying, since completed writes persist. Text displays the same effects and
+guidance.
+
 ## Pull-request review
 
 `gha review <number> --format json` returns the versioned `ReviewSummary` v1

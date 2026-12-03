@@ -17,7 +17,7 @@ import (
 
 type prCompletionOptions struct {
 	repository, head, method, path, worktree, format string
-	apply, dryRun, cleanupOnly                       bool
+	dryRun, cleanupOnly                              bool
 }
 
 var reviewedSHA = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
@@ -55,7 +55,6 @@ func newPRCompleteCmd(service *review.Service) *cobra.Command {
 	flags.StringVar(&options.worktree, "worktree", "", "Explicit linked worktree to retire after merge")
 	flags.StringVarP(&options.format, "format", "f", "text", "Output format (text, json, yaml)")
 	flags.BoolVar(&options.dryRun, "dry-run", false, "Inspect readiness and effects without writes")
-	flags.BoolVar(&options.apply, "apply", false, "Authorize the SHA-conditioned merge and any requested retirement")
 	flags.BoolVar(&options.cleanupOnly, "cleanup-only", false, "Only retire the worktree after confirming this revision merged")
 	return cmd
 }
@@ -73,8 +72,6 @@ func (o *prCompletionOptions) target(numberText string) (model.PRCompletionTarge
 		return target, fmt.Errorf("--head-sha requires the full 40-character reviewed SHA")
 	case o.method != "merge" && o.method != "squash" && o.method != "rebase":
 		return target, fmt.Errorf("select --method merge, squash or rebase")
-	case o.apply == o.dryRun:
-		return target, fmt.Errorf("select exactly one of --dry-run or --apply")
 	case (strings.TrimSpace(o.path) == "") != (strings.TrimSpace(o.worktree) == "") || (o.cleanupOnly && strings.TrimSpace(o.worktree) == ""):
 		return target, fmt.Errorf("retirement requires both --path and --worktree")
 	}
@@ -124,7 +121,7 @@ func runPRCompletion(ctx context.Context, service *review.Service, target model.
 		}
 	}
 	result.MergeState = "planned"
-	result.Next = "Review the planned effects, then use --apply with the same target and reviewed SHA."
+	result.Next = "Review the planned effects, then rerun without --dry-run using the same target and reviewed SHA."
 	if options.dryRun {
 		return result, nil
 	}

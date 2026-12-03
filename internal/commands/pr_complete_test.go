@@ -23,7 +23,7 @@ import (
 )
 
 func TestPRComplete(t *testing.T) {
-	for _, scenario := range []string{"ordinary", "changed", "unavailable", "partial", "ambiguous", "unconfirmed", "queue", "method", "required_threads", "missing_threads", "invalid", "merge_only"} {
+	for _, scenario := range []string{"ordinary", "changed", "unavailable", "partial", "ambiguous", "unconfirmed", "queue", "method", "required_threads", "missing_threads", "merge_only"} {
 		t.Run(scenario, func(t *testing.T) {
 			testPRComplete(t, scenario)
 		})
@@ -61,12 +61,6 @@ func testPRComplete(t *testing.T, scenario string) {
 		err := cmd.Execute()
 		return stdout.String(), err
 	}
-	if scenario == "invalid" {
-		_, err = run("json")
-		require.Error(t, err)
-		require.Zero(t, writes.Load())
-		return
-	}
 	preview, err := run("text", "--dry-run")
 	require.NoError(t, err)
 	assert.Contains(t, preview, head)
@@ -75,7 +69,7 @@ func testPRComplete(t *testing.T, scenario string) {
 	stat, err := os.Stat(index)
 	require.NoError(t, err)
 	assert.True(t, stat.ModTime().Equal(indexTime), "preview changed the Git index")
-	result, err := run("json", "--apply")
+	result, err := run("json")
 	switch scenario {
 	case "changed", "unavailable", "queue", "method", "required_threads", "missing_threads":
 		require.Error(t, err)
@@ -100,7 +94,7 @@ func testPRComplete(t *testing.T, scenario string) {
 		assert.Contains(t, result, `"merge_state": "merged"`)
 		assert.Contains(t, result, `"retirement_state": "kept"`)
 		require.NoError(t, os.Remove(filepath.Join(path, "dirty")))
-		result, err = run("json", "--apply", "--cleanup-only")
+		result, err = run("json", "--cleanup-only")
 	}
 	require.NoError(t, err)
 	assert.Contains(t, result, `"retirement_state": "completed"`)
@@ -207,7 +201,6 @@ func TestPRCompletionRequiresExplicitTargets(t *testing.T) {
 		{"base repository", func(o *prCompletionOptions) { o.repository = "acme/project?redirect" }},
 		{"full 40-character", func(o *prCompletionOptions) { o.head = "1234567" }},
 		{"select --method", func(o *prCompletionOptions) { o.method = "" }},
-		{"exactly one", func(o *prCompletionOptions) { o.apply = true }},
 		{"both --path and --worktree", func(o *prCompletionOptions) { o.path = "." }},
 		{"both --path and --worktree", func(o *prCompletionOptions) { o.worktree = "../linked" }},
 		{"both --path and --worktree", func(o *prCompletionOptions) { o.cleanupOnly = true }},
@@ -250,7 +243,7 @@ func TestPRCompletionInspectsBeforeAnySubmission(t *testing.T) {
 		})
 	}
 	fixture.pr.State = "closed"
-	options := &prCompletionOptions{apply: true}
+	options := &prCompletionOptions{}
 	result, err := runPRCompletion(t.Context(), review.NewService(fixture), target, options)
 	require.Error(t, err)
 	assert.Equal(t, "blocked", result.MergeState)

@@ -298,8 +298,8 @@ for examples, fork push guidance, safety rules and the structured contract.
 
 Use `gha pr complete` to coordinate an immediate GitHub merge and optional
 retirement. Select the base repository, PR number, full 40-character reviewed
-head SHA and one method (`merge`, `squash` or `rebase`). Specify exactly one
-of `--dry-run` and `--apply`.
+head SHA and one method (`merge`, `squash` or `rebase`). The command executes after preflight by default.
+Add `--dry-run` to preview.
 
 ```bash
 # Replace this with the full SHA of the revision you reviewed.
@@ -308,7 +308,7 @@ gha pr complete 42 --repo acme/project --head-sha "$reviewed_sha" --method squas
   --path . --worktree ../project-pr-42 --dry-run --format json
 
 gha pr complete 42 --repo acme/project --head-sha "$reviewed_sha" --method squash \
-  --path . --worktree ../project-pr-42 --apply --format json
+  --path . --worktree ../project-pr-42 --format json
 ```
 
 Omit both local paths to request only the merge. With retirement, the source
@@ -340,7 +340,7 @@ cleanup with the same target:
 
 ```bash
 gha pr complete 42 --repo acme/project --head-sha "$reviewed_sha" --method squash \
-  --path . --worktree ../project-pr-42 --cleanup-only --apply --format json
+  --path . --worktree ../project-pr-42 --cleanup-only --format json
 ```
 
 Cleanup-only verifies the merged revision without submitting a merge. An absent

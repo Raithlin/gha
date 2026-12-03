@@ -5,7 +5,7 @@ status: Done
 assignee:
   - Codex
 created_date: '2026-12-03T20:39:00Z'
-updated_date: '2026-12-03T20:54:00Z'
+updated_date: '2026-12-03T20:59:00Z'
 labels: []
 dependencies: []
 references:
@@ -58,7 +58,7 @@ Carry the reviewed head through immediate merge readiness, preview and explicit 
 <!-- DOD:BEGIN -->
 - [x] #1 Roadmap is mapped and all documentation is current
 - [ ] #2 CI passes, test coverage is 94.51%+
-- [ ] #3 No `--confirm` arguments - the default call executes, `--dry-run` is the alternative
+- [x] #3 No `--confirm` arguments - the default call executes, `--dry-run` is the alternative
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -70,11 +70,11 @@ Write command-level tests with a mocked GitHub API and linked Git worktree. Wire
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Verified with real local Git fixtures and mocked GitHub responses. Cases cover preview without Git index updates, exact SHA submission, a changed head between preview and apply, unavailable policy, queue and method restrictions, required conversations, ambiguous merge reconciliation, and a dirty worktree kept then removed by cleanup-only. make check passed lint and race tests with 95.1% statement coverage. The rebuilt command is present in capabilities and help. The committed architecture check passed with Groma 0.7.7. Hosted CI was outside the local stop point. Explicit --apply is required for this workflow and is the approved exception to default execution.
+Verified with real local Git fixtures and mocked GitHub responses. Cases cover preview without Git index updates, exact SHA submission, a changed head between preview and execution, unavailable policy, queue and method restrictions, required conversations, ambiguous merge reconciliation, and a dirty worktree kept then removed by cleanup-only. The command follows the established convention: execution is the default and --dry-run previews. The reviewed targets and SHA condition still gate writes. Hosted CI was outside the local stop point.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Delivered the immediate GitHub PR completion workflow in 5563749. The command previews fresh readiness, applies the reviewed SHA as a provider condition, reconciles uncertain submissions and supports cleanup-only recovery while retaining the local branch. Documented the CLI contract and verified local checks. Publication, PR creation and live GitHub merging require separate authorization.
+Delivered the immediate GitHub PR completion workflow with fresh policy preflight, provider-side conditioning on the reviewed SHA, ambiguous-response reconciliation, and cleanup-only recovery that retains the local branch. Default execution and --dry-run follow the established GHA command convention. Publication, PR creation and live merge remain separate actions.
 <!-- SECTION:FINAL_SUMMARY:END -->

@@ -20,7 +20,7 @@ groma:
 description: Selects PR targets, runs review, creation and completion workflows, and renders outcomes.
 ---
 
-prs performs bounded listings with filters and authenticated-user shortcuts. review inspects readiness, outstanding reviewers and risks. pr prepare and pr create combine provider preflight with bounded local source context. pr complete verifies an explicit reviewed head and submits an immediate merge after preflight by default. Dry run previews the merge and optional retirement. The command reconciles ambiguous submissions and delegates associated checkout retirement to the Git service after confirming the merged revision.
+prs performs bounded listings with filters and authenticated-user shortcuts. review inspects readiness, outstanding reviewers and risks. pr prepare and pr create combine provider preflight with bounded local source context. pr complete checks the explicit reviewed head and expected base before and after immediate merge submission. Dry run previews the merge and optional retirement. The command distinguishes a provider acknowledgment from an observed merge and delegates associated checkout retirement to the Git service after verifying the merged revision and destination.
 
 ## Relationships
 

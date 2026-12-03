@@ -7,6 +7,7 @@ const PRCompletionSchemaVersion = "v1"
 type PRCompletionTarget struct {
 	Repository RepositoryRef `json:"repository" yaml:"repository"`
 	Number     int           `json:"number" yaml:"number"`
+	Base       string        `json:"base" yaml:"base"`
 	HeadSHA    string        `json:"head_sha" yaml:"head_sha"`
 	Method     string        `json:"method" yaml:"method"`
 }
@@ -25,6 +26,7 @@ type PRCompletion struct {
 	Target          PRCompletionTarget     `json:"target" yaml:"target"`
 	DryRun          bool                   `json:"dry_run" yaml:"dry_run"`
 	CleanupOnly     bool                   `json:"cleanup_only" yaml:"cleanup_only"`
+	SubmissionState string                 `json:"submission_state" yaml:"submission_state"`
 	MergeState      string                 `json:"merge_state" yaml:"merge_state"`
 	MergeCommit     string                 `json:"merge_commit,omitempty" yaml:"merge_commit,omitempty"`
 	RetirementState string                 `json:"retirement_state" yaml:"retirement_state"`

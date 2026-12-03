@@ -5,7 +5,7 @@ status: Done
 assignee:
   - Codex
 created_date: '2026-12-03T20:39:00Z'
-updated_date: '2026-12-03T20:59:00Z'
+updated_date: '2026-12-03T22:09:00Z'
 labels: []
 dependencies: []
 references:
@@ -65,12 +65,16 @@ Carry the reviewed head through immediate merge readiness, preview and explicit 
 
 <!-- SECTION:PLAN:BEGIN -->
 Write command-level tests with a mocked GitHub API and linked Git worktree. Wire explicit preview/apply and cleanup-only input through fresh PR identity, GitHub merge readiness and effective branch rules. Submit a SHA-conditioned merge, reconcile uncertain responses and reuse local retirement with fresh verification. Document the contract and run make check before local commits.
+
+Address both PR #47 review findings. Require the reviewed base, check it before and after submission, and report observed merge lifecycle separately from the submission acknowledgment. Add retargeting and ambiguous-response regressions.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Verified with real local Git fixtures and mocked GitHub responses. Cases cover preview without Git index updates, exact SHA submission, a changed head between preview and execution, unavailable policy, queue and method restrictions, required conversations, ambiguous merge reconciliation, and a dirty worktree kept then removed by cleanup-only. The command follows the established convention: execution is the default and --dry-run previews. The reviewed targets and SHA condition still gate writes. Hosted CI was outside the local stop point.
+
+PR #47 review follow-up: require --base, verify the exact expected destination immediately before the submission and afterward even for merge-only runs, and separate submission acknowledgment from observed lifecycle. Mocked regressions cover retargeting at both boundaries and an ambiguous submission followed by a matching observed merge. make check passed.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

@@ -215,7 +215,7 @@ parts of the baseline. No paired timing or token measurement was performed.
 
 ### Proposed first slice
 
-- Require the base repository and PR number, full expected head SHA from the
+- Require the base repository, expected base branch and PR number, full expected head SHA from the
   reviewed revision, and an explicit merge method. Execute by default after
   preflight when called without `--dry-run`.
   An optional retirement requires an explicit source checkout and exact linked

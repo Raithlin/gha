@@ -297,17 +297,18 @@ for examples, fork push guidance, safety rules and the structured contract.
 ## Complete a reviewed PR
 
 Use `gha pr complete` to coordinate an immediate GitHub merge and optional
-retirement. Select the base repository, PR number, full 40-character reviewed
-head SHA and one method (`merge`, `squash` or `rebase`). The command executes after preflight by default.
+retirement. Select the base repository, PR number, expected base branch, full
+40-character reviewed head SHA and one method (`merge`, `squash` or `rebase`).
+The command executes after preflight by default.
 Add `--dry-run` to preview.
 
 ```bash
 # Replace this with the full SHA of the revision you reviewed.
 reviewed_sha=0123456789abcdef0123456789abcdef01234567
-gha pr complete 42 --repo acme/project --head-sha "$reviewed_sha" --method squash \
+gha pr complete 42 --repo acme/project --base main --head-sha "$reviewed_sha" --method squash \
   --path . --worktree ../project-pr-42 --dry-run --format json
 
-gha pr complete 42 --repo acme/project --head-sha "$reviewed_sha" --method squash \
+gha pr complete 42 --repo acme/project --base main --head-sha "$reviewed_sha" --method squash \
   --path . --worktree ../project-pr-42 --format json
 ```
 
@@ -326,20 +327,28 @@ review decision, permission to update the base, an enabled merge method, and
 readable effective rules. GitHub's aggregate merge state covers checks and
 protection gates. When branch policy requires resolved conversations, GHA
 also checks the review threads. Unavailable or blocked evidence prevents apply.
-Apply repeats preflight, then submits the SHA as GitHub's merge condition.
-GitHub enforces the rules in effect at submission. Queue-required PRs and
+Execution repeats preflight and rereads the PR immediately before submission.
+GitHub checks the expected head SHA atomically. Its merge endpoint provides no
+equivalent condition for the base, so retargeting can still race the final read
+and merge request. GHA checks the destination again after submission, even
+for merge-only requests, and reports a nonzero result if the expected
+destination and merged revision cannot be verified. GitHub enforces the
+rules in effect at submission. Queue-required PRs and
 active auto-merge requests are blocked. The command uses the normal immediate
 merge endpoint and reports GitHub's automatic head-deletion setting. A
 fine-grained credential needs Contents write for the merge.
 
 If the merge response is unclear, GHA reads the PR again and proceeds with
 retirement only when GitHub confirms that the same revision and target merged.
+An observed matching merge after a submission error does not establish which
+actor or merge method completed it. GHA reports `observed_merged` with
+`submission_state: unconfirmed` and exits nonzero, even if retirement succeeds.
 GHA issues no automatic second merge request. If merge succeeded and retirement
 was kept, failed or deferred, resolve the reported cause and preview or apply
 cleanup with the same target:
 
 ```bash
-gha pr complete 42 --repo acme/project --head-sha "$reviewed_sha" --method squash \
+gha pr complete 42 --repo acme/project --base main --head-sha "$reviewed_sha" --method squash \
   --path . --worktree ../project-pr-42 --cleanup-only --format json
 ```
 
@@ -353,7 +362,8 @@ JSON and YAML expose schema `v1`. Text presents the same decisions and reasons.
 | --- | --- |
 | `target`, `dry_run`, `cleanup_only` | Explicit repository, PR, SHA, method and execution mode |
 | `evidence` | Named observations with `ready`, `blocked` or `unavailable` state, freshness, and detail |
-| `merge_state` | `planned`, `blocked`, `merged`, `already_merged` or `unconfirmed`; `merge_commit` is included when returned by submission |
+| `merge_state` | `planned`, `blocked`, `merged`, `already_merged`, `observed_merged` or `unconfirmed`; `merge_commit` is included when returned by submission |
+| `submission_state` | `not_attempted`, `confirmed` by the merge endpoint, or `unconfirmed` after a submission error |
 | `retirement_state` | `not_requested`, `deferred`, `planned`, `kept`, `failed` or `completed` |
 | `source_checkout`, `worktree_path`, `retirement` | Requested local targets and the resulting worktree assessment when available |
 | `next` | Follow-up based on the observed outcomes |

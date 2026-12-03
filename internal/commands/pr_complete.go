@@ -16,8 +16,8 @@ import (
 )
 
 type prCompletionOptions struct {
-	repository, head, method, path, worktree, format string
-	dryRun, cleanupOnly                              bool
+	repository, base, head, method, path, worktree, format string
+	dryRun, cleanupOnly                                    bool
 }
 
 var reviewedSHA = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
@@ -49,6 +49,7 @@ func newPRCompleteCmd(service *review.Service) *cobra.Command {
 	}
 	flags := cmd.Flags()
 	flags.StringVarP(&options.repository, "repo", "r", "", "Explicit base repository (owner/repo)")
+	flags.StringVar(&options.base, "base", "", "Expected base branch of the reviewed PR")
 	flags.StringVar(&options.head, "head-sha", "", "Full 40-character SHA of the reviewed head")
 	flags.StringVar(&options.method, "method", "", "Explicit merge method: merge, squash or rebase")
 	flags.StringVar(&options.path, "path", "", "Explicit source checkout for requested retirement")
@@ -68,6 +69,8 @@ func (o *prCompletionOptions) target(numberText string) (model.PRCompletionTarge
 		return target, fmt.Errorf("select the explicit base repository with --repo owner/repo")
 	case numberErr != nil || number < 1:
 		return target, fmt.Errorf("invalid pull request number %q", numberText)
+	case strings.TrimSpace(o.base) == "":
+		return target, fmt.Errorf("select --base with the expected base branch name")
 	case !reviewedSHA.MatchString(o.head):
 		return target, fmt.Errorf("--head-sha requires the full 40-character reviewed SHA")
 	case o.method != "merge" && o.method != "squash" && o.method != "rebase":
@@ -75,13 +78,13 @@ func (o *prCompletionOptions) target(numberText string) (model.PRCompletionTarge
 	case (strings.TrimSpace(o.path) == "") != (strings.TrimSpace(o.worktree) == "") || (o.cleanupOnly && strings.TrimSpace(o.worktree) == ""):
 		return target, fmt.Errorf("retirement requires both --path and --worktree")
 	}
-	return model.PRCompletionTarget{Repository: repository, Number: number, HeadSHA: strings.ToLower(o.head), Method: o.method}, nil
+	return model.PRCompletionTarget{Repository: repository, Number: number, Base: o.base, HeadSHA: strings.ToLower(o.head), Method: o.method}, nil
 }
 
 func runPRCompletion(ctx context.Context, service *review.Service, target model.PRCompletionTarget, options *prCompletionOptions) (*model.PRCompletion, error) {
 	result := &model.PRCompletion{
 		SchemaVersion: model.PRCompletionSchemaVersion, Target: target, DryRun: options.dryRun, CleanupOnly: options.cleanupOnly,
-		MergeState: "blocked", RetirementState: "not_requested", SourceCheckout: options.path, WorktreePath: options.worktree,
+		MergeState: "blocked", SubmissionState: "not_attempted", RetirementState: "not_requested", SourceCheckout: options.path, WorktreePath: options.worktree,
 		Evidence: []model.PRCompletionEvidence{}, Next: "Inspect the blockers and repeat the preview after resolving them.",
 	}
 	if options.worktree != "" {
@@ -110,7 +113,7 @@ func runPRCompletion(ctx context.Context, service *review.Service, target model.
 		closed.State = "closed"
 		assessCompletionRetirement(ctx, result, &closed, true)
 	}
-	readiness := service.CompletionReadiness(ctx, target, pr.Base.Ref)
+	readiness := service.CompletionReadiness(ctx, target, target.Base)
 	if len(readiness) == 0 {
 		readiness = []model.PRCompletionEvidence{completionInput("github_readiness", "unavailable", "provider does not support completion readiness")}
 	}
@@ -155,6 +158,9 @@ func completionPR(ctx context.Context, service *review.Service, target model.PRC
 	if !hasCompletionIdentity(pr, target) {
 		return nil, completionInput(input, "unavailable", "provider did not establish the base, head repository/ref/SHA and lifecycle of the selected PR")
 	}
+	if pr.Base.Ref != target.Base {
+		return nil, completionInput(input, "blocked", fmt.Sprintf("expected base %q but GitHub reports %q", target.Base, pr.Base.Ref))
+	}
 	if !strings.EqualFold(pr.Head.SHA, target.HeadSHA) {
 		return nil, completionInput(input, "blocked", "reviewed head changed to "+pr.Head.SHA+"; review the new revision before applying")
 	}
@@ -178,38 +184,68 @@ func completionRepository(repo *model.Repository, target model.RepositoryRef) bo
 }
 
 func applyPRCompletion(ctx context.Context, service *review.Service, result *model.PRCompletion, before *model.PullRequest) error {
-	result.MergeState = "unconfirmed"
-	commit, submitErr := service.MergePR(ctx, result.Target)
-	if submitErr == nil {
-		result.MergeState, result.MergeCommit = "merged", commit
-		if result.WorktreePath == "" {
-			return finishPRCompletion(ctx, result, nil)
-		}
-	}
-	fresh, evidence := completionPR(ctx, service, result.Target)
-	if evidence.State == "ready" && (fresh.MergedAt == "" || before.Base.Ref != fresh.Base.Ref || before.Head.Ref != fresh.Head.Ref ||
-		!completionRepository(fresh.Head.Repo, model.RepositoryRef{Owner: before.Head.Repo.Owner.Login, Name: before.Head.Repo.Name})) {
-		evidence = completionInput("merge_reconciliation", "blocked", "the same PR revision and target are not confirmed merged")
-	} else {
-		evidence.Input = "merge_reconciliation"
+	current, evidence := completionPR(ctx, service, result.Target)
+	evidence.Input = "merge_target_recheck"
+	if evidence.State == "ready" && (current.State != "open" || !sameCompletionHead(before, current)) {
+		evidence = completionInput(evidence.Input, "blocked", "PR lifecycle or head identity changed before submission")
 	}
 	result.Evidence = append(result.Evidence, evidence)
-	if evidence.State == "ready" {
-		result.MergeState = "merged"
-		if result.Retirement == nil && result.WorktreePath != "" {
-			result.RetirementState = "deferred"
-			result.Next = "Resolve the local preflight failure, then run --cleanup-only with the same target."
-			return fmt.Errorf("merge succeeded; local retirement preflight failed")
-		}
-		return finishPRCompletion(ctx, result, fresh)
+	deferCompletionRetirement(result)
+	if evidence.State != "ready" {
+		result.MergeState = "blocked"
+		result.Next = "Inspect the target change and repeat the preview before attempting a merge."
+		return fmt.Errorf("PR completion is blocked by the final target check")
 	}
-	if submitErr != nil {
+
+	result.MergeState = "unconfirmed"
+	result.SubmissionState = "unconfirmed"
+	commit, submitErr := service.MergePR(ctx, result.Target)
+	if submitErr == nil {
+		result.SubmissionState, result.MergeCommit = "confirmed", commit
+	} else {
 		result.Evidence = append(result.Evidence, completionInput("merge_submission", "unavailable", submitErr.Error()))
-		result.Next = "Inspect GitHub for the outcome of the previous merge request before retrying. If this revision merged, use --cleanup-only for retirement."
-		return fmt.Errorf("merge was not confirmed: %w", submitErr)
 	}
-	result.Next = "Repeat with --cleanup-only and the same target after GitHub confirms the merged revision."
-	return fmt.Errorf("merge succeeded; retirement deferred pending provider confirmation")
+	return reconcilePRCompletion(ctx, service, result, current, submitErr)
+}
+
+func sameCompletionHead(before, after *model.PullRequest) bool {
+	return before.Head.Ref == after.Head.Ref && completionRepository(after.Head.Repo, model.RepositoryRef{
+		Owner: before.Head.Repo.Owner.Login, Name: before.Head.Repo.Name,
+	})
+}
+
+func reconcilePRCompletion(ctx context.Context, service *review.Service, result *model.PRCompletion, before *model.PullRequest, submitErr error) error {
+	fresh, evidence := completionPR(ctx, service, result.Target)
+	evidence.Input = "merge_reconciliation"
+	if evidence.State == "ready" && (fresh.MergedAt == "" || !sameCompletionHead(before, fresh)) {
+		evidence = completionInput(evidence.Input, "blocked", "the same PR revision and target are not confirmed merged")
+	}
+	result.Evidence = append(result.Evidence, evidence)
+	if evidence.State != "ready" {
+		result.Next = "Inspect the merged revision and destination on GitHub before retrying. Use --cleanup-only if the expected revision merged into the expected base."
+		return errors.Join(fmt.Errorf("merge destination and lifecycle could not be verified"), submitErr)
+	}
+
+	result.MergeState = "merged"
+	if submitErr != nil {
+		result.MergeState = "observed_merged"
+		submitErr = fmt.Errorf("the reviewed revision is merged, but this submission was not confirmed: %w", submitErr)
+	}
+	if result.Retirement == nil && result.WorktreePath != "" {
+		result.Next = "Resolve the local preflight failure, then run --cleanup-only with the same target."
+		return errors.Join(submitErr, fmt.Errorf("PR merged; local retirement preflight failed"))
+	}
+	retireErr := finishPRCompletion(ctx, result, fresh)
+	if submitErr != nil && retireErr == nil {
+		result.Next += " The requested submission remains unconfirmed. Do not submit this merge again."
+	}
+	return errors.Join(submitErr, retireErr)
+}
+
+func deferCompletionRetirement(result *model.PRCompletion) {
+	if result.WorktreePath != "" {
+		result.RetirementState = "deferred"
+	}
 }
 
 func finishPRCompletion(ctx context.Context, result *model.PRCompletion, pr *model.PullRequest) error {

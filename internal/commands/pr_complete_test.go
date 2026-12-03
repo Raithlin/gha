@@ -23,7 +23,7 @@ import (
 )
 
 func TestPRComplete(t *testing.T) {
-	for _, scenario := range []string{"ordinary", "changed", "unavailable", "partial", "ambiguous", "unconfirmed", "queue", "method", "required_threads", "missing_threads", "merge_only"} {
+	for _, scenario := range []string{"ordinary", "changed", "unavailable", "partial", "ambiguous", "base_changed", "base_at_submission", "base_after_merge", "unconfirmed", "queue", "method", "required_threads", "missing_threads", "merge_only"} {
 		t.Run(scenario, func(t *testing.T) {
 			testPRComplete(t, scenario)
 		})
@@ -53,8 +53,8 @@ func testPRComplete(t *testing.T, scenario string) {
 		cmd := newPRCmd(service, nil)
 		cmd.SetOut(&stdout)
 		cmd.SetErr(&stderr)
-		args := []string{"complete", "42", "--repo", "acme/project", "--head-sha", head, "--method", "squash", "--format", format}
-		if scenario != "merge_only" {
+		args := []string{"complete", "42", "--repo", "acme/project", "--base", "main", "--head-sha", head, "--method", "squash", "--format", format}
+		if scenario != "merge_only" && scenario != "base_after_merge" {
 			args = append(args, "--path", root, "--worktree", path)
 		}
 		cmd.SetArgs(append(args, flags...))
@@ -71,7 +71,7 @@ func testPRComplete(t *testing.T, scenario string) {
 	assert.True(t, stat.ModTime().Equal(indexTime), "preview changed the Git index")
 	result, err := run("json")
 	switch scenario {
-	case "changed", "unavailable", "queue", "method", "required_threads", "missing_threads":
+	case "changed", "base_changed", "base_at_submission", "unavailable", "queue", "method", "required_threads", "missing_threads":
 		require.Error(t, err)
 		assert.Contains(t, result, `"merge_state": "blocked"`)
 		assert.Zero(t, writes.Load())
@@ -82,6 +82,20 @@ func testPRComplete(t *testing.T, scenario string) {
 		assert.Contains(t, result, `"merge_state": "unconfirmed"`)
 		assert.EqualValues(t, 1, writes.Load())
 		assert.DirExists(t, path)
+		return
+	case "base_after_merge":
+		require.ErrorContains(t, err, "destination")
+		assert.Contains(t, result, `"merge_state": "unconfirmed"`)
+		assert.Contains(t, result, `"submission_state": "confirmed"`)
+		assert.EqualValues(t, 1, writes.Load())
+		return
+	case "ambiguous":
+		require.ErrorContains(t, err, "submission")
+		assert.Contains(t, result, `"merge_state": "observed_merged"`)
+		assert.Contains(t, result, `"submission_state": "unconfirmed"`)
+		assert.Contains(t, result, `"retirement_state": "completed"`)
+		assert.EqualValues(t, 1, writes.Load())
+		assert.NoDirExists(t, path)
 		return
 	case "merge_only":
 		require.NoError(t, err)
@@ -118,6 +132,9 @@ func completionTestServer(t *testing.T, pr *model.PullRequest, head, path, scena
 			if scenario == "changed" && reads > 1 {
 				current.Head.SHA = strings.Repeat("a", 40)
 			}
+			if (scenario == "base_changed" && reads > 1) || (scenario == "base_at_submission" && reads == 3) {
+				current.Base.Ref = "other"
+			}
 			body, err := json.Marshal(current)
 			if assert.NoError(t, err) {
 				_, _ = w.Write(body)
@@ -135,27 +152,35 @@ func completionTestServer(t *testing.T, pr *model.PullRequest, head, path, scena
 			_, _ = io.WriteString(w, rules)
 		case "PUT /repos/acme/project/pulls/42/merge":
 			writes.Add(1)
-			var body map[string]string
-			assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
-			assert.Equal(t, map[string]string{"sha": head, "merge_method": "squash"}, body)
-			if scenario == "unconfirmed" {
-				w.WriteHeader(http.StatusGatewayTimeout)
-				return
-			}
-			pr.State, pr.MergedAt = "closed", "2026-12-03T00:00:00Z"
-			if scenario == "partial" {
-				assert.NoError(t, os.WriteFile(filepath.Join(path, "dirty"), []byte("local"), 0600))
-			}
-			if scenario == "ambiguous" {
-				w.WriteHeader(http.StatusGatewayTimeout)
-				return
-			}
-			_, _ = io.WriteString(w, `{"merged":true,"sha":"`+head+`"}`)
+			serveCompletionMerge(t, w, r, pr, head, path, scenario)
 		default:
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
+}
+
+func serveCompletionMerge(t *testing.T, w http.ResponseWriter, r *http.Request, pr *model.PullRequest, head, path, scenario string) {
+	t.Helper()
+	var body map[string]string
+	assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+	assert.Equal(t, map[string]string{"sha": head, "merge_method": "squash"}, body)
+	if scenario == "unconfirmed" {
+		w.WriteHeader(http.StatusGatewayTimeout)
+		return
+	}
+	pr.State, pr.MergedAt = "closed", "2026-12-03T00:00:00Z"
+	if scenario == "base_after_merge" {
+		pr.Base.Ref = "other"
+	}
+	if scenario == "partial" {
+		assert.NoError(t, os.WriteFile(filepath.Join(path, "dirty"), []byte("local"), 0600))
+	}
+	if scenario == "ambiguous" {
+		w.WriteHeader(http.StatusGatewayTimeout)
+		return
+	}
+	_, _ = io.WriteString(w, `{"merged":true,"sha":"`+head+`"}`)
 }
 
 func serveCompletionSnapshot(t *testing.T, w http.ResponseWriter, r *http.Request, head, scenario string) {
@@ -186,7 +211,7 @@ func serveCompletionSnapshot(t *testing.T, w http.ResponseWriter, r *http.Reques
 }
 
 func TestPRCompletionRequiresExplicitTargets(t *testing.T) {
-	valid := prCompletionOptions{repository: "acme/project", head: strings.Repeat("A", 40), method: "squash", dryRun: true}
+	valid := prCompletionOptions{repository: "acme/project", base: "main", head: strings.Repeat("A", 40), method: "squash", dryRun: true}
 	target, err := valid.target("42")
 	require.NoError(t, err)
 	assert.Equal(t, strings.ToLower(valid.head), target.HeadSHA)
@@ -199,6 +224,7 @@ func TestPRCompletionRequiresExplicitTargets(t *testing.T) {
 	}{
 		{"base repository", func(o *prCompletionOptions) { o.repository = "" }},
 		{"base repository", func(o *prCompletionOptions) { o.repository = "acme/project?redirect" }},
+		{"--base", func(o *prCompletionOptions) { o.base = "" }},
 		{"full 40-character", func(o *prCompletionOptions) { o.head = "1234567" }},
 		{"select --method", func(o *prCompletionOptions) { o.method = "" }},
 		{"both --path and --worktree", func(o *prCompletionOptions) { o.path = "." }},
@@ -219,7 +245,7 @@ func TestPRCompletionInspectsBeforeAnySubmission(t *testing.T) {
 	fixture.pr.Base.Ref = "main"
 	target := model.PRCompletionTarget{
 		Repository: model.RepositoryRef{Owner: "acme", Name: "project"},
-		Number:     42, HeadSHA: fixture.pr.Head.SHA, Method: "merge",
+		Number:     42, Base: "main", HeadSHA: fixture.pr.Head.SHA, Method: "merge",
 	}
 	cases := []struct {
 		name    string

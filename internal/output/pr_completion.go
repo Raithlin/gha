@@ -16,9 +16,11 @@ func PRCompletion(writer io.Writer, format Format, result *model.PRCompletion) e
 	target := result.Target
 	lines := []string{
 		fmt.Sprintf("PR %s #%d", target.Repository, target.Number),
+		"Expected base: " + target.Base,
 		"Reviewed head: " + target.HeadSHA,
 		"Method: " + target.Method,
 		"Merge: " + result.MergeState,
+		"Submission: " + result.SubmissionState,
 		"Retirement: " + result.RetirementState,
 	}
 	if result.MergeCommit != "" {

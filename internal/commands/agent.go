@@ -59,9 +59,10 @@ func newAgentInstallCmd() *cobra.Command {
 		Short: "Install the gha skill for supported coding agents",
 		Long: `Copy the bundled gha skill and managed GHA guidance for selected supported coding agents.
 
-Without --agent, detected supported harnesses are configured automatically.
-Use --binary-only to skip harness setup, or --agent to select harnesses
-explicitly. Use --dry-run to inspect the destination paths.`,
+In a terminal, select supported harnesses and review their destinations before
+installing. Without a terminal, detected harnesses are configured automatically.
+Use --agent to select harnesses explicitly or --binary-only to skip setup.
+Use --dry-run to preview explicit or detected targets without prompting.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return runAgentInstall(cmd, agent, dryRun, binaryOnly) },
 	}
@@ -81,6 +82,10 @@ func runAgentInstall(cmd *cobra.Command, agent string, dryRun, binaryOnly bool) 
 		_, err := fmt.Fprintln(cmd.OutOrStdout(), "GHA binary setup selected; harness configuration skipped.")
 		return err
 	}
+	if !dryRun && agent == "" && !cmd.Flags().Changed("agent") &&
+		agentInstallTerminal(cmd.InOrStdin()) && agentInstallTerminal(cmd.OutOrStdout()) {
+		return runInteractiveAgentInstall(cmd, cmd.InOrStdin())
+	}
 	targets, err := detectedOrSelectedAgentInstallations(agent)
 	if err != nil {
 		return err
@@ -99,13 +104,15 @@ func installAgentTargets(cmd *cobra.Command, targets []agentInstallation, dryRun
 	}
 	plannedSkills := map[string]bool{}
 	for _, target := range targets {
-		if plannedSkills[target.SkillPath] {
-			continue
+		if !plannedSkills[target.SkillPath] {
+			if err := validateSkillInstallTarget(target, ownership); err != nil {
+				return fmt.Errorf("install skill for %s: %w", target.Name, err)
+			}
+			plannedSkills[target.SkillPath] = true
 		}
-		if err := validateSkillInstallTarget(target, ownership); err != nil {
-			return fmt.Errorf("install skill for %s: %w", target.Name, err)
+		if _, err := prepareAgentGuidance(target); err != nil {
+			return err
 		}
-		plannedSkills[target.SkillPath] = true
 	}
 	installedSkills := map[string]bool{}
 	for _, target := range targets {
@@ -152,6 +159,10 @@ func printAgentInstalled(output io.Writer, target agentInstallation) error {
 }
 
 func installAgentGuidanceOnce(target agentInstallation, installedSkills map[string]bool) error {
+	guidance, err := prepareAgentGuidance(target)
+	if err != nil {
+		return err
+	}
 	if !installedSkills[target.SkillPath] {
 		if err := writeFileAtomically(target.SkillPath, ghaskill.Skill); err != nil {
 			return fmt.Errorf("install skill for %s: %w", target.Name, err)
@@ -161,18 +172,25 @@ func installAgentGuidanceOnce(target agentInstallation, installedSkills map[stri
 	if target.InstructionsPath == "" {
 		return nil
 	}
-	existing, err := os.ReadFile(target.InstructionsPath)
-	if err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("read %s guidance: %w", target.Name, err)
-	}
-	guidance, err := withManagedGuidance(existing)
-	if err != nil {
-		return fmt.Errorf("update %s guidance: %w", target.Name, err)
-	}
 	if err := writeFileAtomically(target.InstructionsPath, guidance); err != nil {
 		return fmt.Errorf("write %s guidance: %w", target.Name, err)
 	}
 	return nil
+}
+
+func prepareAgentGuidance(target agentInstallation) ([]byte, error) {
+	if target.InstructionsPath == "" {
+		return nil, nil
+	}
+	existing, err := os.ReadFile(target.InstructionsPath)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, fmt.Errorf("read %s guidance: %w", target.Name, err)
+	}
+	guidance, err := withManagedGuidance(existing)
+	if err != nil {
+		return nil, fmt.Errorf("update %s guidance: %w", target.Name, err)
+	}
+	return guidance, nil
 }
 
 func detectedOrSelectedAgentInstallations(agent string) ([]agentInstallation, error) {
@@ -185,28 +203,34 @@ func detectedOrSelectedAgentInstallations(agent string) ([]agentInstallation, er
 		if err != nil {
 			return nil, err
 		}
-		root := filepath.Dir(target.InstructionsPath)
-		if target.InstructionsPath == "" {
-			root = filepath.Dir(filepath.Dir(filepath.Dir(target.SkillPath)))
+		detected, err := detectAgentInstallation(target)
+		if err != nil {
+			return nil, err
 		}
-		if target.ID == "copilot" {
-			root, err = agentConfigRoot("COPILOT_HOME", ".copilot")
-			if err != nil {
-				return nil, err
-			}
-		}
-		if target.ID == "cursor" {
-			root = filepath.Dir(filepath.Dir(filepath.Dir(target.SkillPath)))
-		}
-		info, err := os.Stat(root)
-		if err != nil && !os.IsNotExist(err) {
-			return nil, fmt.Errorf("detect %s configuration: %w", target.Name, err)
-		}
-		if err == nil && info.IsDir() {
+		if detected {
 			targets = append(targets, target)
 		}
 	}
 	return targets, nil
+}
+
+func detectAgentInstallation(target agentInstallation) (bool, error) {
+	root := filepath.Dir(target.InstructionsPath)
+	if target.InstructionsPath == "" {
+		root = filepath.Dir(filepath.Dir(filepath.Dir(target.SkillPath)))
+	}
+	if target.ID == "copilot" {
+		configRoot, err := agentConfigRoot("COPILOT_HOME", ".copilot")
+		if err != nil {
+			return false, err
+		}
+		root = configRoot
+	}
+	info, err := os.Stat(root)
+	if err != nil && !os.IsNotExist(err) {
+		return false, fmt.Errorf("detect %s configuration: %w", target.Name, err)
+	}
+	return err == nil && info.IsDir(), nil
 }
 
 func newAgentUninstallCmd() *cobra.Command {

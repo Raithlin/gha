@@ -69,13 +69,11 @@ preflight safety boundaries, and report what actually happened.
   capabilities against the current binary and preserve incompatible skills.
   See the [update tests](../internal/commands/update_test.go) and
   [compatibility tests](../internal/commands/skill_compatibility_test.go).
-- **Harness setup:** `gha agent install` detects configured supported harnesses,
-  installs without requiring their executables, supports `--binary-only`, and
-  explains how to continue when no harness is detected. Skill paths were checked
-  against harness documentation during implementation. See the
-  [detection and path tests](../internal/commands/agent_test.go). Installation
-  automatically selects detected harnesses or accepts `--agent`; a visual
-  selection and destination-preview TUI remains planned (Next #5).
+- **Harness setup (TASK-007):** `gha agent install` lists detected and supported
+  harnesses in a terminal. Select one or more by number, review the destinations,
+  and confirm or cancel. Redirected sessions retain automatic detection.
+  `--agent`, `--binary-only`, and `--dry-run` remain available for automation.
+  See the [installation guide](command-guide.md#agent-guidance-installation).
 - **Compact default guidance:** a held-out local pilot and PR/release check
   supported shortening the always-present GHA instructions while keeping the
   detailed skill installed for explicit use. Managed and user-modified skill
@@ -142,7 +140,6 @@ Original audit priority numbers below are retained for existing task references.
 | Priority | Current implementation evidence | Remaining gap |
 | --- | --- | --- |
 | 4. Package managers | [Homebrew tap](https://github.com/Raithlin/homebrew-tap) installs published macOS binaries; [GoReleaser](../.goreleaser.yaml) defines native Linux packages and checksums; [skill compatibility](../internal/commands/skill_compatibility.go) is enforced. | TASK-006 delivers maintained distribution with native install/upgrade CI and verified tap credentials. Linux packages first ship in a release containing this configuration. See [distribution](package-distribution.md) for the Linux decision and release requirements. |
-| 5. Installer TUI | [Installer](../internal/commands/agent.go) automatically selects detected harnesses or accepts comma-separated `--agent` names; dry-run prints destinations. The text selection prompt is used by uninstall. | Add a visual multi-selection and destination-preview flow to installation. |
 | 6. Coordinated cleanup — High priority | [Cleanup inspection](../internal/branch/cleanup.go) offers offline reachability or fresh exact merged-PR head evidence and linked-worktree retirement previews; [branch delete](../internal/commands/branch.go) owns individual writes. | TASK-008 implements selected worktree retirement and local/origin deletion with revalidation, per-target recovery and confirmed branch-specific force; Bulk selection and already-deleted origin handling are being added to [PR #38](https://github.com/Raithlin/gha/pull/38); hosted CI must verify the updated head. |
 | 7. Repository creation | The [command tree](../internal/commands/root.go) and [inventory](../internal/commands/capabilities.go) have no `repo create` command. | Coordinate repository creation, remote setup, and optional branch publication with per-step recovery. |
 
@@ -155,10 +152,6 @@ Original audit priority numbers below are retained for existing task references.
    upgrade, guidance-preservation, and tap credential checks are covered by CI.
    Package installation checks gate release publication and run on PRs labelled
    `ci:packages` or manual request, with superseded runs cancelled (TASK-032).
-5. **Build a proper TUI for `gha agent install`.** List detected and supported
-   coding agents, let the user select one or more without typing agent names,
-   and preview the destinations before applying changes. Keep `--agent` for
-   scripts and retain `--binary-only`.
 6. **Safely clean up merged PR branches and leftover worktrees (TASK-008,
    High priority).** The current reachability-based listing can miss branches
    whose PRs were squash-merged or rebased. Combine verified merged-PR evidence

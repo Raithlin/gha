@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-25T13:55:00Z'
+updated_date: '2026-11-16T07:41:00Z'
 labels:
   - roadmap
   - evidence
@@ -15,7 +16,7 @@ references:
   - DESIGN.md
   - docs/agent-efficiency-evaluation.md
   - docs/agent-efficiency-test-results.md
-priority: medium
+priority: low
 type: task
 ordinal: 59000
 ---
@@ -23,7 +24,7 @@ ordinal: 59000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Roadmap evidence next step. Existing pilots and the implemented-capability sweep suggest compact guidance can reduce tokens, but command-shaped prompts and limited independent provider scenarios constrain generalization.
+Deferred evidence study. The existing paired results are mixed and do not establish a general GHA efficiency advantage: simple branch checks used more tokens with GHA, while the broader GHA-shaped scenarios used fewer overall and PR inspection favored gh. No current roadmap decision requires a larger benchmark. Revisit this task only when a specific product decision or public efficiency claim depends on whether GHA improves agent correctness or token use beyond git/gh. Define that decision and the result that would change it first, then scope the smallest paired evaluation using independently written tasks on relevant external repositories. Keep correctness and limitations alongside token measurements.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

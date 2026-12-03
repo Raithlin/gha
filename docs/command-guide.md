@@ -92,18 +92,24 @@ harness. Existing unowned skills are never overwritten; a skill changed after
 installation is preserved during update and uninstall. The ownership record is
 removed after the last configured harness is uninstalled.
 
-When `--agent` is omitted, the command configures detected harnesses based on
-their setup directories; it does not require harness executables. If none are
-found, it explains how to select one later. Use `--binary-only` to skip harness
-setup, or comma-separated names such as `--agent pi,gemini,copilot` to select
-explicitly. Pi, OpenCode, Copilot, and Gemini
+Run `gha agent install` in a terminal to see numbered choices for all supported
+harnesses, with detected setups marked. If detection is unavailable for a
+harness, the other choices remain available. Enter one or more numbers separated
+by commas. GHA checks the selected harnesses' existing guidance before showing
+the skill and instruction destinations. Enter `y` to install. A blank selection
+or a blank confirmation cancels.
+
+When input or output is redirected, GHA installs for detected harnesses without
+prompting. Detection uses setup directories and does not require harness
+executables. When none are detected, GHA explains how to select one explicitly.
+Use `--agent pi,gemini,copilot` for explicit selection, `--binary-only` to skip
+setup, or `--dry-run` for a noninteractive preview of explicit or detected targets.
+Pi, OpenCode, Copilot, and Gemini
 share `~/.agents/skills/gha/SKILL.md` where their documented discovery supports
 it. Cursor uses `~/.cursor/skills/gha/SKILL.md`, Hermes Agent uses
 `$HERMES_HOME/skills/gha/SKILL.md` (default `~/.hermes/skills/gha/SKILL.md`),
 and OpenClaw uses `$OPENCLAW_STATE_DIR/skills/gha/SKILL.md` (default
-`~/.openclaw/skills/gha/SKILL.md`). Harness setup directories are detected
-without requiring executables. Inspect destinations with `--dry-run`; otherwise
-the selected operation runs.
+`~/.openclaw/skills/gha/SKILL.md`).
 
 ```bash
 # Preview a Codex installation without changing files.

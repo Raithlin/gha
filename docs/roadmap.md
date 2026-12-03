@@ -186,10 +186,68 @@ sequence.
 - **Raw release display:** keep `gh release view` for simple provider inspection.
   The status/wait and asset-verification workflows above now have concrete
   evidence for delivery; this does not justify a thin `gha release show` alias.
-- **PR merging:** keep `gh pr merge` as the direct execution tool until a
-  broader, safety-checked completion workflow is specified.
 - **Later phases:** product analytics, a TUI dashboard, plugins, offline
   synchronization, and additional providers such as GitLab and Azure DevOps.
+
+## PR completion (TASK-012)
+
+**Proceed with a bounded completion workflow proposal.** Keep using
+`gh pr merge` for standalone merges. The proposal passes the
+[Command Value Test](design.md#command-value-test) by combining live provider
+readiness and local retirement safety, previewing their effects, and giving
+agents a structured way to recover when only one operation succeeds.
+Implementation requires a separate decision.
+
+### Scenario comparison
+
+| Scenario | Observed evidence | Direct baseline and expected GHA benefit |
+| --- | --- | --- |
+| Successful squash merge | [PR #46](https://github.com/Raithlin/gha/pull/46) was merged to `master` at `e173602`. GitHub records the required Build and Test check passing and a head-ref deletion two seconds after the merge. The repository has automatic head-branch deletion enabled. The timeline does not establish which client performed the merge or deletion. | `gh pr merge 46 --repo Raithlin/gha --squash --match-head-commit <reviewed-sha>` is sufficient for the merge itself. When the provider handles the branch and there is no linked checkout to retire, coordination saves no cleanup step. |
+| Reviewed head changes | [PR #46's commit history](https://github.com/Raithlin/gha/pull/46/commits) includes `cf3abba` before the final head `ad7fd29`. These are real revisions for a stale-head comparison. No stale merge was attempted. | [GitHub CLI](https://cli.github.com/manual/gh_pr_merge) already accepts the reviewed SHA as a merge constraint. GHA would bind the same SHA to readiness and the preview, surface the mismatch before submission, and require a fresh review decision. The provider-side constraint still guards the race after preflight. |
+| Readiness is incomplete or ambiguous | A read-only GHA review of #46 returned successful CI, resolved threads, and unknown mergeability. GitHub reported `REVIEW_REQUIRED` on that already merged PR. This is a post-merge observation, not evidence of a pre-merge outage or a policy bypass. | For an open PR an operator must inspect provider state, required checks, reviews and any extra completion criteria, then decide whether the evidence suffices. GHA would report unavailable required inputs and block before submission. An authoritative merged state takes precedence when resuming cleanup. |
+| Cleanup after the merge | A GHA retirement dry run for #46 against this main checkout returned `keep`. [GitHub CLI issue #14537](https://github.com/cli/cli/issues/14537) reports removal of an unrelated worktree and branch by name. [The installed gh version's source](https://github.com/cli/cli/blob/v2.103.3/pkg/cmd/pr/merge/merge.go) still permits local cleanup for a URL selector without `--repo` and contains the linked-worktree removal path. The destructive case was not reproduced. | For an explicitly selected linked checkout, the safe baseline is to omit `--delete-branch`, verify the merge, then run GHA retirement preview and apply. Coordination would remove the manual handoff and aggregate the result while preserving the retirement guardrails and the local branch. |
+
+The proposed savings are fewer manual lookups, less transfer of target and SHA
+between commands, and explicit recovery when merge and retirement have
+different outcomes. The existing review and retirement commands already cover
+parts of the baseline. No paired timing or token measurement was performed.
+
+### Proposed first slice
+
+- Require the base repository and PR number, full expected head SHA from the
+  reviewed revision, an explicit merge method, and explicit apply confirmation.
+  An optional retirement requires an explicit source checkout and exact linked
+  worktree path. Resolve the head repository and ref independently and verify
+  the checkout association. No checkout selection by branch name alone.
+- Use fresh provider evidence for lifecycle state, draft state, base and head
+  identity, permitted method and applicable merge policy, mergeability, required
+  checks for the expected head, required reviews, applicable thread resolution,
+  and merge permission. Reuse GHA review where its evidence suffices. Report
+  each input with freshness and a reason when unavailable. Cached, ambiguous
+  or inaccessible required evidence blocks apply. An optional signal may be
+  unavailable only when it is established to be outside the applicable policy.
+  GitHub still enforces its current rules when the merge is submitted.
+- Dry run performs read-only provider and local inspection. Report the exact
+  merge target, SHA and method, decision and blockers, any provider-configured
+  head deletion, and the requested worktree's eligibility after a confirmed
+  merge. Preview may predict a keep or conditional retirement. It performs
+  no fetch, merge, enqueue, checkout change, or removal. Recompute preflight
+  on apply and submit the expected SHA as a provider-side merge condition.
+- Limit the first slice to immediate merges. Queue-required PRs, auto-merge,
+  admin bypass, and explicit branch deletion stay outside this workflow.
+  After confirmed merge, rerun retirement checks before removing the requested
+  worktree. Preserve the branch and any checkout with dirty or ignored files,
+  unpublished commits, uncertain history or association, or other existing
+  retirement blockers.
+- Return equivalent structured JSON and terminal results with separate merge
+  and retirement outcomes and an actionable next step. If submission times
+  out, reconcile provider lifecycle before retrying or touching local state.
+  If GitHub confirms the matching PR revision merged, resume only retirement
+  and revalidate the exact path and association. If the revision differs or
+  cannot be confirmed, stop for inspection. If cleanup fails, retain the merge
+  result, report the failed step, and allow cleanup-only retry. Treat an
+  already absent worktree as complete only when it matches the requested
+  retirement context. Never repeat a confirmed merge.
 
 ## Evidence for agent efficiency
 

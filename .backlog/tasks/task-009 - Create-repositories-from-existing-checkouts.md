@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - Codex
 created_date: '2026-10-25T13:54:00Z'
-updated_date: '2026-12-03T19:29:00Z'
+updated_date: '2026-12-03T20:05:00Z'
 labels:
   - roadmap
   - next
@@ -63,4 +63,6 @@ Add an explicit, confirmed create-from-checkout workflow with read-only prefligh
 Command Value Test — pass (2026-12-03). `gh repo create OWNER/NAME --private --source . --remote origin --push` already covers basic creation, source checkout, remote naming and an initial push. Its documented interface uses the configured default branch and provides no dry-run, explicit source-to-destination branch mapping, or structured step and recovery contract (https://cli.github.com/manual/gh_repo_create). GHA adds value by checking the provider name and checkout together before any write, previewing exact local and GitHub effects, and identifying the next safe action when a write has already succeeded. Keep plain creation with gh.
 
 Implemented and verified locally at 4463902. `make check` passed with 95.1% total statement coverage. `make architecture-check` passed with Groma 0.7.7 and `make test-architecture` passed 14 tests. Verified a live authenticated, write-free GitHub preview and the capability inventory. Tested exact commit publication and mapped upstream with real Git against a local bare repository, and simulated provider writes and partial failures. Hosted CI is pending the separately requested PR, so its combined Definition of Done item is still open. No disposable GitHub repository was created.
+
+PR #46 review fixes at cf3abba. Preflight uses exact local branch ref lookup before contacting GitHub, and upstream setup uses the full remote-tracking ref. Both real-Git regression cases failed before the fix and passed afterward. `make check` passed at 95.1% and the committed architecture check passed.
 <!-- SECTION:NOTES:END -->

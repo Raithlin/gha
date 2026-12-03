@@ -1,11 +1,11 @@
 ---
 id: TASK-009
 title: Create repositories from existing checkouts
-status: In Progress
+status: Done
 assignee:
   - Codex
 created_date: '2026-10-25T13:54:00Z'
-updated_date: '2026-12-03T20:05:00Z'
+updated_date: '2026-12-03T20:24:00Z'
 labels:
   - roadmap
   - next
@@ -14,6 +14,7 @@ references:
   - docs/roadmap.md
   - docs/design.md
   - repo-create
+  - https://github.com/Raithlin/gha/pull/46
 modified_files:
   - internal/commands/repo_create_test.go
   - internal/commands/repo_create.go
@@ -48,7 +49,7 @@ Roadmap Next item 7. Creating a provider repository from an existing checkout ca
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [x] #1 Roadmap is mapped and current
-- [ ] #2 CI passes, test coverage is 95%+
+- [x] #2 CI passes, test coverage is 95%+
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -66,3 +67,9 @@ Implemented and verified locally at 4463902. `make check` passed with 95.1% tota
 
 PR #46 review fixes at cf3abba. Preflight uses exact local branch ref lookup before contacting GitHub, and upstream setup uses the full remote-tracking ref. Both real-Git regression cases failed before the fix and passed afterward. `make check` passed at 95.1% and the committed architecture check passed.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Delivered gha repo create in PR #46, merged into master at e173602. The command coordinates read-only checkout and GitHub preflight, explicit repository and branch targets, commit publication, opt-in local rename, and per-step recovery. Both review findings were fixed and resolved. Local make check passed at 95.1% coverage, the architecture checks passed, and hosted Build and Test and CodeQL passed on the final PR head.
+<!-- SECTION:FINAL_SUMMARY:END -->

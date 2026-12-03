@@ -38,6 +38,7 @@ func TestInteractiveAgentInstall(t *testing.T) {
 			require.NoError(t, err)
 			claude, err := agentInstallationFor("claude")
 			require.NoError(t, err)
+			require.NoError(t, os.MkdirAll(filepath.Dir(codex.InstructionsPath), 0o755))
 			if tc.modified {
 				require.NoError(t, installAgentGuidance(codex))
 				require.NoError(t, recordAgentInstallation(codex))
@@ -47,7 +48,7 @@ func TestInteractiveAgentInstall(t *testing.T) {
 			cmd := newAgentInstallCmd()
 			var output bytes.Buffer
 			cmd.SetOut(&output)
-			err = runInteractiveAgentInstall(cmd, strings.NewReader(tc.input), []agentInstallation{codex})
+			err = runInteractiveAgentInstall(cmd, strings.NewReader(tc.input))
 			if tc.wantError == "" {
 				require.NoError(t, err)
 			} else {
@@ -100,14 +101,14 @@ func TestInteractiveAgentInstallReportsTerminalFailures(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			cmd := newAgentInstallCmd()
 			cmd.SetOut(&failOnWriteNumber{failAt: tc.failAt})
-			require.ErrorContains(t, runInteractiveAgentInstall(cmd, strings.NewReader(tc.input), nil), "writer failed")
+			require.ErrorContains(t, runInteractiveAgentInstall(cmd, strings.NewReader(tc.input)), "writer failed")
 		})
 	}
 	for _, input := range []string{"", "1\n"} {
 		cmd := newAgentInstallCmd()
 		cmd.SetOut(io.Discard)
 		reader := io.MultiReader(strings.NewReader(input), iotest.ErrReader(io.ErrUnexpectedEOF))
-		require.ErrorIs(t, runInteractiveAgentInstall(cmd, reader, nil), io.ErrUnexpectedEOF)
+		require.ErrorIs(t, runInteractiveAgentInstall(cmd, reader), io.ErrUnexpectedEOF)
 	}
 }
 
@@ -117,5 +118,55 @@ func TestInteractiveAgentInstallReportsMissingHome(t *testing.T) {
 	t.Setenv("CODEX_HOME", "")
 	cmd := newAgentInstallCmd()
 	cmd.SetOut(io.Discard)
-	require.Error(t, runInteractiveAgentInstall(cmd, strings.NewReader("1\ny\n"), nil))
+	require.Error(t, runInteractiveAgentInstall(cmd, strings.NewReader("1\ny\n")))
+}
+
+func TestInteractiveInstallRejectsMalformedGuidanceBeforePreviewOrWrites(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
+	t.Setenv("CODEX_HOME", filepath.Join(home, "codex"))
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, "claude"))
+	claude, err := agentInstallationFor("claude")
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Dir(claude.InstructionsPath), 0o755))
+	malformed := []byte("<!-- gha:begin -->")
+	require.NoError(t, os.WriteFile(claude.InstructionsPath, malformed, 0o644))
+	cmd := newAgentInstallCmd()
+	var output bytes.Buffer
+	cmd.SetOut(&output)
+	require.ErrorContains(t, runInteractiveAgentInstall(cmd, strings.NewReader("1,2\ny\n")), "update Claude Code guidance")
+	assert.NotContains(t, output.String(), "Apply these changes?")
+	assert.NotContains(t, output.String(), "Would install")
+	codex, err := agentInstallationFor("codex")
+	require.NoError(t, err)
+	assert.NoFileExists(t, codex.SkillPath)
+	assert.NoFileExists(t, codex.InstructionsPath)
+	assert.NoFileExists(t, claude.SkillPath)
+	path, err := agentOwnershipPath()
+	require.NoError(t, err)
+	assert.NoFileExists(t, path)
+	content, err := os.ReadFile(claude.InstructionsPath)
+	require.NoError(t, err)
+	assert.Equal(t, malformed, content)
+}
+
+func TestInteractiveInstallContinuesWhenHermesDetectionFails(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
+	t.Setenv("CODEX_HOME", filepath.Join(home, "codex"))
+	loop := filepath.Join(home, "loop")
+	require.NoError(t, os.Symlink(loop, loop))
+	t.Setenv("HERMES_HOME", loop)
+	require.NoError(t, os.MkdirAll(os.Getenv("CODEX_HOME"), 0o755))
+	cmd := newAgentInstallCmd()
+	var output bytes.Buffer
+	cmd.SetOut(&output)
+	require.NoError(t, runInteractiveAgentInstall(cmd, strings.NewReader("1\ny\n")))
+	assert.Contains(t, output.String(), "Codex (detected)")
+	assert.Contains(t, output.String(), "Hermes Agent (detection unavailable)")
+	assert.Contains(t, output.String(), "Installed gha skill and guidance for Codex.")
+	_, err := detectedOrSelectedAgentInstallations("")
+	assert.ErrorContains(t, err, "detect Hermes Agent configuration")
 }

@@ -19,7 +19,7 @@ groma:
 description: Manages bundled skills and instruction blocks for supported coding agents.
 ---
 
-Embeds the shipped SKILL.md and AGENT-GUIDANCE.md, installs and uninstalls managed blocks and skill files, and lists recorded installations. In an interactive terminal, installation labels detected harnesses, previews destinations for the selected harnesses, and waits for a decision before writing. Detection and explicit options support unattended installs. A versioned ownership JSON file under os.UserConfigDir()/gha tracks destinations and skill digests. Ownership checks preserve shared destinations and user-modified or unowned skills; writes use temporary-file replacement.
+Embeds the shipped SKILL.md and AGENT-GUIDANCE.md, installs and uninstalls managed blocks and skill files, and lists recorded installations. The interactive installer reports detection per harness, validates existing guidance for all selected destinations, and waits for confirmation after showing the preview. Detection and explicit options support unattended installs. A versioned ownership JSON file under os.UserConfigDir()/gha tracks destinations and skill digests. Ownership checks preserve shared destinations and user-modified or unowned skills; writes use temporary-file replacement.
 
 ## Relationships
 

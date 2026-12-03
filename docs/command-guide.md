@@ -93,9 +93,11 @@ installation is preserved during update and uninstall. The ownership record is
 removed after the last configured harness is uninstalled.
 
 Run `gha agent install` in a terminal to see numbered choices for all supported
-harnesses, with detected setups marked. Enter one or more numbers separated by
-commas. Review the skill and instruction destinations, then enter `y` to install.
-A blank selection or a blank confirmation cancels.
+harnesses, with detected setups marked. If detection is unavailable for a
+harness, the other choices remain available. Enter one or more numbers separated
+by commas. GHA checks the selected harnesses' existing guidance before showing
+the skill and instruction destinations. Enter `y` to install. A blank selection
+or a blank confirmation cancels.
 
 When input or output is redirected, GHA installs for detected harnesses without
 prompting. Detection uses setup directories and does not require harness

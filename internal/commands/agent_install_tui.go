@@ -18,9 +18,9 @@ func agentInstallTerminal(stream any) bool {
 	return ok && term.IsTerminal(int(file.Fd()))
 }
 
-func runInteractiveAgentInstall(cmd *cobra.Command, input io.Reader, detected []agentInstallation) error {
+func runInteractiveAgentInstall(cmd *cobra.Command, input io.Reader) error {
 	output := cmd.OutOrStdout()
-	options, err := printAgentInstallOptions(output, detected)
+	options, err := printAgentInstallOptions(output)
 	if err != nil {
 		return err
 	}
@@ -52,11 +52,7 @@ func runInteractiveAgentInstall(cmd *cobra.Command, input io.Reader, detected []
 	return installAgentTargets(cmd, targets, false)
 }
 
-func printAgentInstallOptions(output io.Writer, detected []agentInstallation) ([]agentInstallation, error) {
-	detectedIDs := make(map[string]bool, len(detected))
-	for _, target := range detected {
-		detectedIDs[target.ID] = true
-	}
+func printAgentInstallOptions(output io.Writer) ([]agentInstallation, error) {
 	if _, err := fmt.Fprintln(output, "Select coding agents for GHA setup"); err != nil {
 		return nil, err
 	}
@@ -67,7 +63,9 @@ func printAgentInstallOptions(output io.Writer, detected []agentInstallation) ([
 			return nil, err
 		}
 		status := "supported"
-		if detectedIDs[id] {
+		if detected, err := detectAgentInstallation(target); err != nil {
+			status = "detection unavailable"
+		} else if detected {
 			status = "detected"
 		}
 		if _, err := fmt.Fprintf(output, "  %d) %s (%s)\n", index+1, target.Name, status); err != nil {

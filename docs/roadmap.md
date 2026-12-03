@@ -18,6 +18,13 @@ preflight safety boundaries, and report what actually happened.
 
 ## Delivered
 
+- **Repository creation (TASK-009):** preview the checkout, GitHub target, and
+  branch mapping before creating an empty repository. Explicit confirmation
+  adds HTTPS origin, publishes the selected commit, sets local upstream and
+  GitHub default, and optionally renames the local branch. Per-step outcomes
+  identify the next action after partial success. See the
+  [command guide](command-guide.md#create-a-github-repository-from-a-checkout)
+  and [workflow tests](../internal/commands/repo_create_test.go).
 - **Pull requests:** bounded listings, decision-ready review, and a read-only
   preparation workflow with guarded creation and bounded, source-reported local
   description drafts. Reviewed pull-request content can be created by default
@@ -171,17 +178,6 @@ Original audit priority numbers below are retained for existing task references.
    explicit local/origin targets and selected linked-worktree retirement. A named
    `--force <branch>` may discard commits and checkout files only after explicit
    branch-name confirmation; the override never extends to other branches.
-7. **Create repositories from existing checkouts.** Add `gha repo create` when
-   it can coordinate repository creation, local remote setup, and optional
-   branch publication beyond a thin wrapper around `gh repo create`. Preview
-   the owner, name, visibility, default branch, origin target, and intended
-   local and remote changes with `--dry-run`. Check repository and remote
-   conflicts before writing. Keep choosing the GitHub default branch separate
-   from explicitly renaming the local trunk branch; never rename it implicitly.
-   Support publishing the selected committed branch and setting its upstream.
-   Return structured per-step outcomes and recovery guidance if creation,
-   remote setup, branch rename, or publication only partially succeeds.
-
 ## Deferred
 
 Each proposal must pass the Command Value Test before entering the delivery

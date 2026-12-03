@@ -1,11 +1,11 @@
 ---
 id: TASK-007
 title: Build an interactive TUI for agent installation
-status: In Progress
+status: Done
 assignee:
   - Codex
 created_date: '2026-10-25T13:54:00Z'
-updated_date: '2026-12-03T18:50:00Z'
+updated_date: '2026-12-03T18:53:00Z'
 labels:
   - roadmap
   - next
@@ -52,7 +52,7 @@ Roadmap Next item 5. Interactive users currently need to know and type agent nam
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [x] #1 Roadmap is mapped and current
-- [ ] #2 CI passes, test coverage is 95%+
+- [x] #2 CI passes, test coverage is 95%+
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -74,3 +74,9 @@ Verified install and cancellation on a real pseudo-terminal with isolated config
 
 Addressed both PR #44 P2 findings. All selected guidance is checked before preview and before writes. Interactive detection marks a failed harness unavailable without blocking other choices. Red/green regressions, real terminal checks for both reports, and make check at 95.0% passed.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+PR #44 merged at 1df799d. Interactive agent install supports numbered multi-selection, detection status per harness, destination preview and cancellation, and validates all selected guidance before writes. Unattended and explicit modes are preserved. Both review findings were resolved. Real terminal checks, make check (95.0%), architecture freshness, hosted Build and Test, CodeQL, and Linux and macOS package checks passed.
+<!-- SECTION:FINAL_SUMMARY:END -->

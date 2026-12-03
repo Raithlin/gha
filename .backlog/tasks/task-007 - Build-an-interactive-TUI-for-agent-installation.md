@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - Codex
 created_date: '2026-10-25T13:54:00Z'
-updated_date: '2026-12-03T18:24:00Z'
+updated_date: '2026-12-03T18:50:00Z'
 labels:
   - roadmap
   - next
@@ -61,6 +61,8 @@ Roadmap Next item 5. Interactive users currently need to know and type agent nam
 1. Add regression tests for interactive numbered multi-selection, dry-run, destination preview, and cancellation.
 2. Show detected and supported harnesses in a numbered terminal menu when stdin and stdout are TTYs. Preserve explicit flags and noninteractive detection. Reuse the existing install preflight, preview, and write paths.
 3. Update CLI documentation and validate with the full coverage gate and a real pseudo-terminal.
+
+Address PR #44 review: validate guidance for every selected target before preview or writes, and keep interactive detection errors local to the affected choice while preserving unattended error behavior. Add regressions for both reported cases.
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
@@ -69,4 +71,6 @@ Roadmap Next item 5. Interactive users currently need to know and type agent nam
 Implemented a numbered multi-selection menu for interactive stdin/stdout. Existing install preflight and preview run before approval; the apply step revalidates before writing. Explicit flags and redirected sessions retain their automated behavior.
 
 Verified install and cancellation on a real pseudo-terminal with isolated configuration, including absence of skill, guidance, and ownership writes before confirmation. Piped dry-run, binary-only, and detected setup passed. Lint, full race suite, the local 95.0% coverage gate, coverage reporting tests, and architecture workflow tests passed. Hosted CI is pending publication.
+
+Addressed both PR #44 P2 findings. All selected guidance is checked before preview and before writes. Interactive detection marks a failed harness unavailable without blocking other choices. Red/green regressions, real terminal checks for both reports, and make check at 95.0% passed.
 <!-- SECTION:NOTES:END -->

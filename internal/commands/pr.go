@@ -16,10 +16,10 @@ import (
 func newPRCmd(service *review.Service, resolver *git.RepositoryResolver) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "pr",
-		Short: "Prepare PRs and manage their isolated checkouts",
-		Long:  "Prepare and create pull requests, check out or resume existing PR work, and safely retire finished checkouts. Use --dry-run to preview writes without changes.",
+		Short: "Prepare and complete PRs and manage their isolated checkouts",
+		Long:  "Prepare, create and complete pull requests, check out or resume existing PR work, and safely retire finished checkouts. Use --dry-run to preview writes without changes.",
 	}
-	command.AddCommand(newPRPrepareCmd(service, resolver), newPRCreateCmd(service, resolver), newPRWorktreeCmd("checkout", service, resolver), newPRWorktreeCmd("retire", service, resolver))
+	command.AddCommand(newPRPrepareCmd(service, resolver), newPRCreateCmd(service, resolver), newPRWorktreeCmd("checkout", service, resolver), newPRWorktreeCmd("retire", service, resolver), newPRCompleteCmd(service))
 	return command
 }
 

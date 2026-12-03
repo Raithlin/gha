@@ -14,12 +14,14 @@ import (
 
 // PRWorktreeOptions binds one explicit local target to a freshly inspected PR.
 type PRWorktreeOptions struct {
-	Operation   string
-	Path        string
-	Branch      string
-	Repository  model.RepositoryRef
-	PullRequest *model.PullRequest
-	DryRun      bool
+	Operation          string
+	Path               string
+	Branch             string
+	Repository         model.RepositoryRef
+	PullRequest        *model.PullRequest
+	DryRun             bool
+	RequireAssociation bool
+	ExpectedPath       string
 }
 
 var commitID = regexp.MustCompile(`^[0-9a-fA-F]{40}([0-9a-fA-F]{24})?$`)
@@ -30,6 +32,9 @@ func (s *WorktreeService) PRWorktree(ctx context.Context, input PRWorktreeOption
 	plan, options, err := s.planPRWorktree(ctx, input)
 	if err != nil {
 		return nil, err
+	}
+	if input.ExpectedPath != "" && plan.Path != input.ExpectedPath {
+		return nil, fmt.Errorf("worktree path resolved differently after preflight")
 	}
 	if input.DryRun {
 		return plan, nil
@@ -47,6 +52,9 @@ func (s *WorktreeService) PRWorktree(ctx context.Context, input PRWorktreeOption
 		current, _, checkErr := s.planPRWorktree(ctx, input)
 		if checkErr != nil {
 			return plan, checkErr
+		}
+		if current.Path != plan.Path || current.Branch != plan.Branch {
+			return plan, fmt.Errorf("worktree path or branch changed during retirement preflight")
 		}
 		if current.Decision != "remove" {
 			current.State = "kept"
@@ -245,7 +253,7 @@ func (s *WorktreeService) planPRRetirement(ctx context.Context, input PRWorktree
 	if bindingErr != nil || !matchingPRBinding(input, entry.Branch, binding) {
 		plan.Reasons = append(plan.Reasons, "branch is not associated with this PR or its association is unavailable")
 	}
-	status, err := runGitAt(ctx, entry.Path, "status", "--porcelain=v1", "--untracked-files=all", "--ignored")
+	status, err := runGitAt(ctx, entry.Path, "--no-optional-locks", "status", "--porcelain=v1", "--untracked-files=all", "--ignored")
 	if err != nil || strings.TrimSpace(status) != "" {
 		plan.Reasons = append(plan.Reasons, "checkout contains changes, untracked/ignored files, or unavailable status")
 	}
@@ -382,7 +390,7 @@ func matchingPRBinding(input PRWorktreeOptions, branch, binding string) bool {
 	if binding != "" {
 		return binding == prBinding(input)
 	}
-	return branch == defaultPRBranch(input)
+	return !input.RequireAssociation && branch == defaultPRBranch(input)
 }
 
 func (s *WorktreeService) inspectPRBranch(ctx context.Context, input PRWorktreeOptions, plan *model.PRWorktree) error {

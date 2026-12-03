@@ -5,6 +5,7 @@ Use `gha --help` for an overview and command-specific help for detailed flags:
 ```bash
 gha pr checkout --help
 gha pr retire --help
+gha pr complete --help
 gha prs --help
 gha review --help
 gha releases --help
@@ -292,6 +293,74 @@ outcomes on execution failures; diagnostics remain on stderr. Explicit
 For new development, create a branch/worktree first and use `gha pr create`
 after publishing commits. Follow the [complete lifecycle guide](pr-worktree-lifecycle.md)
 for examples, fork push guidance, safety rules and the structured contract.
+
+## Complete a reviewed PR
+
+Use `gha pr complete` to coordinate an immediate GitHub merge and optional
+retirement. Select the base repository, PR number, full 40-character reviewed
+head SHA and one method (`merge`, `squash` or `rebase`). Specify exactly one
+of `--dry-run` and `--apply`.
+
+```bash
+# Replace this with the full SHA of the revision you reviewed.
+reviewed_sha=0123456789abcdef0123456789abcdef01234567
+gha pr complete 42 --repo acme/project --head-sha "$reviewed_sha" --method squash \
+  --path . --worktree ../project-pr-42 --dry-run --format json
+
+gha pr complete 42 --repo acme/project --head-sha "$reviewed_sha" --method squash \
+  --path . --worktree ../project-pr-42 --apply --format json
+```
+
+Omit both local paths to request only the merge. With retirement, the source
+checkout's fetch origin must match the base repository and a relative
+worktree path resolves from the source checkout root. The linked branch needs a
+matching PR association recorded by `gha pr checkout`. GHA checks the exact
+registered path and compares local commits with the reviewed PR head. The
+preview assesses retirement as if the merge had succeeded. Apply revalidates
+after confirming the merge and keeps dirty, ignored, locked, unpublished or
+ambiguous checkouts. The local branch is retained.
+
+Preview uses read-only provider and Git queries. For an open PR, GHA requires a
+fresh GitHub `MERGEABLE` and `CLEAN` decision for the reviewed SHA, a compatible
+review decision, permission to update the base, an enabled merge method, and
+readable effective rules. GitHub's aggregate merge state covers checks and
+protection gates. When branch policy requires resolved conversations, GHA
+also checks the review threads. Unavailable or blocked evidence prevents apply.
+Apply repeats preflight, then submits the SHA as GitHub's merge condition.
+GitHub enforces the rules in effect at submission. Queue-required PRs and
+active auto-merge requests are blocked. The command uses the normal immediate
+merge endpoint and reports GitHub's automatic head-deletion setting. A
+fine-grained credential needs Contents write for the merge.
+
+If the merge response is unclear, GHA reads the PR again and proceeds with
+retirement only when GitHub confirms that the same revision and target merged.
+GHA issues no automatic second merge request. If merge succeeded and retirement
+was kept, failed or deferred, resolve the reported cause and preview or apply
+cleanup with the same target:
+
+```bash
+gha pr complete 42 --repo acme/project --head-sha "$reviewed_sha" --method squash \
+  --path . --worktree ../project-pr-42 --cleanup-only --apply --format json
+```
+
+Cleanup-only verifies the merged revision without submitting a merge. An absent
+or unregistered target is reported as kept because the association cannot be
+established at that path.
+
+JSON and YAML expose schema `v1`. Text presents the same decisions and reasons.
+
+| Field | Meaning |
+| --- | --- |
+| `target`, `dry_run`, `cleanup_only` | Explicit repository, PR, SHA, method and execution mode |
+| `evidence` | Named observations with `ready`, `blocked` or `unavailable` state, freshness, and detail |
+| `merge_state` | `planned`, `blocked`, `merged`, `already_merged` or `unconfirmed`; `merge_commit` is included when returned by submission |
+| `retirement_state` | `not_requested`, `deferred`, `planned`, `kept`, `failed` or `completed` |
+| `source_checkout`, `worktree_path`, `retirement` | Requested local targets and the resulting worktree assessment when available |
+| `next` | Follow-up based on the observed outcomes |
+
+A completed preview exits zero, including when it reports blockers. A blocked
+apply, unconfirmed merge or incomplete requested retirement exits nonzero and
+preserves the result on stdout. Diagnostics go to stderr.
 
 ## Local repository analysis
 

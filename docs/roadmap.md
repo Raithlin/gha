@@ -196,7 +196,8 @@ sequence.
 [Command Value Test](design.md#command-value-test) by combining live provider
 readiness and local retirement safety, previewing their effects, and giving
 agents a structured way to recover when only one operation succeeds.
-Implementation requires a separate decision.
+The first slice is implemented under TASK-012.01. See the
+[completion command contract](command-guide.md#complete-a-reviewed-pr).
 
 ### Scenario comparison
 

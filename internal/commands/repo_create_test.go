@@ -81,9 +81,8 @@ func (f *repoCreateFixture) run(_ context.Context, _ string, tool string, args .
 	}
 	switch args[0] {
 	case "rev-parse":
-		if slices.Contains(args, "--is-inside-work-tree") {
-			return "true", nil
-		}
+		return "true", nil
+	case "show-ref":
 		return strings.Repeat("a", 40), nil
 	case "check-ref-format":
 		return args[2], nil
@@ -99,7 +98,7 @@ func (f *repoCreateFixture) run(_ context.Context, _ string, tool string, args .
 		if args[1] == "-m" {
 			return f.write("rename")
 		}
-		require.Contains(f.t, args, "--set-upstream-to=origin/main")
+		require.Contains(f.t, args, "--set-upstream-to=refs/remotes/origin/main")
 		return f.write("upstream")
 	case "push":
 		require.Contains(f.t, args, strings.Repeat("a", 40)+":refs/heads/main")
@@ -154,6 +153,7 @@ func TestRepoCreatePublishesSelectedCommitWithMappedUpstream(t *testing.T) {
 	runMutationGit(t, destination, "init", "--bare")
 	runMutationGit(t, checkout, "remote", "remove", "origin")
 	runMutationGit(t, checkout, "branch", "topic")
+	runMutationGit(t, checkout, "branch", "origin/main")
 	runMutationGit(t, checkout, "tag", "unrelated")
 	runMutationGit(t, checkout, "config", "push.followTags", "true")
 	fake := repoCreateFixture{t: t}
@@ -177,9 +177,9 @@ func TestRepoCreatePublishesSelectedCommitWithMappedUpstream(t *testing.T) {
 	require.Contains(t, out.String(), "[completed] Set trunk upstream to origin/main")
 	require.Contains(t, out.String(), "[completed] Set GitHub default branch to main")
 	ctx := context.Background()
-	upstream, err := runRepoTool(ctx, checkout, "git", "rev-parse", "--abbrev-ref", "trunk@{upstream}")
+	upstream, err := runRepoTool(ctx, checkout, "git", "rev-parse", "--symbolic-full-name", "trunk@{upstream}")
 	require.NoError(t, err)
-	require.Equal(t, "origin/main", upstream)
+	require.Equal(t, "refs/remotes/origin/main", upstream)
 	local, err := runRepoTool(ctx, checkout, "git", "rev-parse", "trunk")
 	require.NoError(t, err)
 	remote, err := runRepoTool(ctx, destination, "git", "show-ref")
@@ -218,7 +218,7 @@ func TestRepoCreatePreflightBlocksUnsafeTargets(t *testing.T) {
 	}{
 		{"rev-parse --is-inside-work-tree", "false", "Git working tree", nil},
 		{"check-ref-format --branch topic", "different", "literal branch", nil},
-		{"rev-parse --verify refs/heads/topic^{commit}", "", "committed local branch", errors.New("missing")},
+		{"show-ref --verify --hash -- refs/heads/topic", "", "committed local branch", errors.New("missing")},
 		{"for-each-ref --format=%(refname) refs/heads", "refs/heads/trunk/nested", "conflicts", nil},
 		{"for-each-ref --format=%(refname) refs/heads", "", "inspect local branches", errors.New("unavailable")},
 		{"remote", "", "inspect checkout remotes", errors.New("unavailable")},
@@ -280,4 +280,24 @@ func TestRepoCreateChecksPushTargetAgainBeforePublishing(t *testing.T) {
 		"--branch", "topic", "--default-branch", "main", "--confirm"})
 	require.ErrorContains(t, cmd.Execute(), "origin push URL changed")
 	require.Equal(t, []string{"repository", "remote"}, fake.writes)
+}
+
+func TestRepoCreateRequiresExactLocalBranch(t *testing.T) {
+	checkout, _ := mutationRepository(t)
+	runMutationGit(t, checkout, "remote", "remove", "origin")
+	runMutationGit(t, checkout, "tag", "refs/heads/missing")
+	var contactedGitHub bool
+	run := func(ctx context.Context, path, tool string, args ...string) (string, error) {
+		if tool == "gh" {
+			contactedGitHub = true
+			return "", errors.New("unexpected GitHub call")
+		}
+		return runRepoTool(ctx, path, tool, args...)
+	}
+	cmd := newRepoCmd(run)
+	cmd.SetOut(&bytes.Buffer{})
+	cmd.SetArgs([]string{"create", "alice/project", "--path", checkout, "--visibility", "private",
+		"--branch", "missing", "--default-branch", "main", "--confirm"})
+	require.ErrorContains(t, cmd.Execute(), "select a committed local branch")
+	require.False(t, contactedGitHub)
 }

@@ -125,7 +125,7 @@ func (r *repoCreateResult) preflight(git, gh repoTool) (string, error) {
 			return "", fmt.Errorf("invalid literal branch name %q", name)
 		}
 	}
-	r.Commit, err = git("rev-parse", "--verify", "refs/heads/"+r.SourceBranch+"^{commit}")
+	r.Commit, err = git("show-ref", "--verify", "--hash", "--", "refs/heads/"+r.SourceBranch)
 	if err != nil {
 		return "", fmt.Errorf("select a committed local branch with --branch: %w", err)
 	}
@@ -251,8 +251,8 @@ func (r *repoCreateResult) apply(git, gh repoTool, endpoint, target, source stri
 			"Repository and origin created. Inspect git branch --list, then finish the requested rename before publishing."},
 		{git, []string{"push", "--no-tags", "--no-follow-tags", "--no-mirror", "--recurse-submodules=no", "--force-with-lease=refs/heads/" + r.DefaultBranch + ":", "origin", publishRef},
 			"Inspect git ls-remote --heads origin and git branch -vv. If the remote branch matches the planned commit, configure its upstream locally. If it is absent, correct the push failure and retry the exact refspec " + repoCreateShellArg(publishRef) + ". Then run " + defaultCommand + "."},
-		{git, []string{"branch", "--set-upstream-to=origin/" + r.DefaultBranch, source},
-			"Branch published. Inspect git branch -vv, then set its upstream to origin/" + r.DefaultBranch + " and run " + defaultCommand + "."},
+		{git, []string{"branch", "--set-upstream-to=refs/remotes/origin/" + r.DefaultBranch, source},
+			"Branch published. Inspect git branch -vv, then run git branch --set-upstream-to=" + repoCreateShellArg("refs/remotes/origin/"+r.DefaultBranch) + " " + repoCreateShellArg(source) + " and " + defaultCommand + "."},
 		{gh, []string{"api", "repos/" + target, "--method", "PATCH", "-f", "default_branch=" + r.DefaultBranch},
 			"Branch published and upstream configured. Verify the default with gh repo view " + repoURL + " --json defaultBranchRef. If needed, run " + defaultCommand + "."},
 	}

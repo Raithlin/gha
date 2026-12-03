@@ -59,9 +59,10 @@ func newAgentInstallCmd() *cobra.Command {
 		Short: "Install the gha skill for supported coding agents",
 		Long: `Copy the bundled gha skill and managed GHA guidance for selected supported coding agents.
 
-Without --agent, detected supported harnesses are configured automatically.
-Use --binary-only to skip harness setup, or --agent to select harnesses
-explicitly. Use --dry-run to inspect the destination paths.`,
+In a terminal, select supported harnesses and review their destinations before
+installing. Without a terminal, detected harnesses are configured automatically.
+Use --agent to select harnesses explicitly or --binary-only to skip setup.
+Use --dry-run to preview explicit or detected targets without prompting.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return runAgentInstall(cmd, agent, dryRun, binaryOnly) },
 	}
@@ -84,6 +85,10 @@ func runAgentInstall(cmd *cobra.Command, agent string, dryRun, binaryOnly bool) 
 	targets, err := detectedOrSelectedAgentInstallations(agent)
 	if err != nil {
 		return err
+	}
+	if !dryRun && agent == "" && !cmd.Flags().Changed("agent") &&
+		agentInstallTerminal(cmd.InOrStdin()) && agentInstallTerminal(cmd.OutOrStdout()) {
+		return runInteractiveAgentInstall(cmd, cmd.InOrStdin(), targets)
 	}
 	if len(targets) == 0 {
 		_, err := fmt.Fprintln(cmd.OutOrStdout(), "No supported coding-agent harnesses were detected. GHA is ready to use; install setup later with `gha agent install --agent <name>` or select `--binary-only`.")

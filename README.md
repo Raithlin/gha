@@ -172,17 +172,15 @@ checkout and safely retire it afterward.
 ## Use with a coding agent
 
 Install the bundled skill and guidance so your agent knows when and how to use
-GHA. Preview the files first:
-
-```sh
-gha agent install --dry-run
-```
-
-The preview lists destinations for detected agent setups. Apply it with:
+GHA:
 
 ```sh
 gha agent install
 ```
+
+In a terminal, select agents by number, review the destination paths, and
+confirm the installation. Use `gha agent install --dry-run` for a noninteractive
+preview of detected setups.
 
 GHA supports Codex, Claude Code, Pi, OpenCode, GitHub Copilot, Gemini CLI,
 Cursor, Hermes Agent, and OpenClaw. Use `--agent codex,claude` to select agents

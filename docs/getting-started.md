@@ -260,9 +260,11 @@ setup before writing to your agent configuration:
 gha agent install --dry-run
 ```
 
-The preview lists the files it would write for detected setups. Run
-`gha agent install` to apply that selection. If none are detected, GHA explains
-how to choose one explicitly. For example, to configure Codex and Claude Code:
+The dry run lists the files it would write for detected setups. Run
+`gha agent install` in a terminal to choose from all supported harnesses.
+Select by number, review the destinations, and enter `y` to install. Press
+Enter on a blank selection or confirmation to cancel. To configure Codex and
+Claude Code explicitly:
 
 ```sh
 gha agent install --agent codex,claude --dry-run

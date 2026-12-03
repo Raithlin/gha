@@ -142,9 +142,10 @@ gha tag publish build-2026.09 --commit HEAD --dry-run --format json
 gha tag publish build-2026.09 --commit HEAD
 ```
 
-`agent install` detects configured supported harnesses from their setup
-directories and installs automatically without requiring their executables.
-Use `--agent` for explicit selection or `--binary-only` to skip setup. If no
+`agent install` offers numbered harness selection and a destination preview
+in a terminal. With redirected input or output it installs for detected
+harnesses without prompting. Detection uses setup directories and requires
+no harness executables. Use `--agent` for explicit selection or `--binary-only` to skip setup. If no
 harness is detected, it explains how to select one later. `agent list` reports harnesses recorded by GHA and whether their managed
 instruction and skill files are present, missing, or unavailable. An empty
 result does not mean that no other agent software is installed. `agent install`

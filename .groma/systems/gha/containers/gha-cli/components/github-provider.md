@@ -16,12 +16,14 @@ groma:
       file: internal/github/release_status.go
     - scanner: go
       file: internal/github/release_assets.go
+    - scanner: go
+      file: internal/github/pr_completion.go
   technology: Go net/http; HTTPS REST and GraphQL
   group: Provider integration
 description: Maps GitHub APIs to workflow facts and writes.
 ---
 
-GitHubClient implements CodeHostProvider plus branch SafetyProvider and release Provider. It makes authenticated REST requests for identity, repositories, PRs, reviews, checks, releases, branch policy and permissions, and uses GraphQL for review-thread resolution. Release publication reads CI, tag, and permission facts. Release status resolves remote tags and exact workflow attempts. AssetProvider reads bounded hosted-release assets and streams authenticated asset bytes. HTTP requests carry context and use a 30-second client timeout. Git authentication is separate.
+GitHubClient implements CodeHostProvider and optional branch, release and PR completion operations. It retrieves PR identity with REST and uses GraphQL for review threads and merge policy decisions. Completion reads effective branch rules and sends the reviewed SHA to the immediate merge endpoint. Release operations read CI, tags, permissions and exact workflow attempts, and stream authenticated asset bytes. HTTP requests carry context and a 30-second client timeout. Git authentication is separate.
 
 ## Relationships
 

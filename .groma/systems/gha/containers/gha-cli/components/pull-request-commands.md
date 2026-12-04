@@ -13,12 +13,14 @@ groma:
       file: internal/commands/prs.go
     - scanner: go
       file: internal/commands/pr.go
+    - scanner: go
+      file: internal/commands/pr_complete.go
   group: Pull requests and reviews
   technology: Go; Cobra
-description: Selects and presents PR listings, review summaries, and creation plans.
+description: Selects PR targets, runs review, creation and completion workflows, and renders outcomes.
 ---
 
-prs performs bounded listings with filters and authenticated-user shortcuts; review inspects one PR for readiness, outstanding reviewers, risks, and recommended actions. pr prepare selects the provider target and local head, combines provider preflight with a bounded local commit/file draft, and renders a proposal. pr create performs the same preparation and creates through the service unless --dry-run is set.
+prs performs bounded listings with filters and authenticated-user shortcuts. review inspects readiness, outstanding reviewers and risks. pr prepare and pr create combine provider preflight with bounded local source context. pr complete checks the explicit reviewed head and expected base before and after immediate merge submission. Dry run previews the merge and optional retirement. The command distinguishes a provider acknowledgment from an observed merge and delegates associated checkout retirement to the Git service after verifying the merged revision and destination.
 
 ## Relationships
 
@@ -30,3 +32,6 @@ prs performs bounded listings with filters and authenticated-user shortcuts; rev
 | [internal/commands/pr.go](../../../../../../internal/commands/pr.go) | [internal/review/service.go](../../../../../../internal/review/service.go) | Prepares PR creation | Go service calls |
 | [internal/commands/review.go](../../../../../../internal/commands/review.go) | [internal/output/review.go](../../../../../../internal/output/review.go) | Renders workflow result | Go output functions |
 | [internal/commands/pr.go](../../../../../../internal/commands/pr.go) | [internal/output/review.go](../../../../../../internal/output/review.go) | Renders workflow result | Go output functions |
+| [internal/commands/pr_complete.go](../../../../../../internal/commands/pr_complete.go) | [internal/review/pr_completion.go](../../../../../../internal/review/pr_completion.go) | Requests merge readiness and submission | Go service calls |
+| [internal/commands/pr_complete.go](../../../../../../internal/commands/pr_complete.go) | [internal/git/pr_worktree.go](../../../../../../internal/git/pr_worktree.go) | Plans and revalidates retirement | Go worktree service calls |
+| [internal/commands/pr_complete.go](../../../../../../internal/commands/pr_complete.go) | [internal/output/pr_completion.go](../../../../../../internal/output/pr_completion.go) | Renders completion outcomes | Go output renderer |

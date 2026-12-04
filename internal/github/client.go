@@ -356,6 +356,7 @@ func (c *GitHubClient) GetPullRequest(ctx context.Context, owner, repo string, n
 		return nil, err
 	}
 
+	req.Header.Set("Cache-Control", "no-cache")
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get pull request %s/%s#%d: %w", owner, repo, number, err)
@@ -607,25 +608,16 @@ func (c *GitHubClient) ListReviewThreads(ctx context.Context, owner, repo string
 		requestBody.Variables.Number = number
 		requestBody.Variables.Cursor = cursor
 
-		req, err := c.newRequest(ctx, http.MethodPost, "graphql", requestBody)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := c.HTTPClient.Do(req)
-		if err != nil {
-			return nil, fmt.Errorf("failed to list review threads for pull request %s/%s#%d: %w", owner, repo, number, err)
-		}
-
 		var result struct {
 			Data struct {
 				Repository *struct {
 					PullRequest *struct {
-						ReviewThreads struct {
+						ReviewThreads *struct {
 							Nodes []struct {
-								IsResolved bool `json:"isResolved"`
+								IsResolved *bool `json:"isResolved"`
 							} `json:"nodes"`
 							PageInfo struct {
-								HasNextPage bool    `json:"hasNextPage"`
+								HasNextPage *bool   `json:"hasNextPage"`
 								EndCursor   *string `json:"endCursor"`
 							} `json:"pageInfo"`
 						} `json:"reviewThreads"`
@@ -636,8 +628,8 @@ func (c *GitHubClient) ListReviewThreads(ctx context.Context, owner, repo string
 				Message string `json:"message"`
 			} `json:"errors"`
 		}
-		if err := c.decodeResponse(resp, &result); err != nil {
-			return nil, err
+		if err := c.requestFreshJSON(ctx, http.MethodPost, "graphql", requestBody, &result); err != nil {
+			return nil, fmt.Errorf("list review threads for %s/%s#%d: %w", owner, repo, number, err)
 		}
 		if len(result.Errors) > 0 {
 			return nil, fmt.Errorf("GitHub GraphQL error: %s", result.Errors[0].Message)
@@ -647,10 +639,16 @@ func (c *GitHubClient) ListReviewThreads(ctx context.Context, owner, repo string
 		}
 
 		page := result.Data.Repository.PullRequest.ReviewThreads
-		for _, node := range page.Nodes {
-			threads = append(threads, &model.ReviewThread{IsResolved: node.IsResolved})
+		if page == nil || page.Nodes == nil || page.PageInfo.HasNextPage == nil {
+			return nil, fmt.Errorf("GitHub did not return complete review-thread evidence")
 		}
-		if !page.PageInfo.HasNextPage {
+		for _, node := range page.Nodes {
+			if node.IsResolved == nil {
+				return nil, fmt.Errorf("GitHub omitted review-thread resolution")
+			}
+			threads = append(threads, &model.ReviewThread{IsResolved: *node.IsResolved})
+		}
+		if !*page.PageInfo.HasNextPage {
 			return threads, nil
 		}
 		if page.PageInfo.EndCursor == nil || *page.PageInfo.EndCursor == "" {

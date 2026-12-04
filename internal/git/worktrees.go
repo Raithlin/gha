@@ -343,7 +343,7 @@ func (s *WorktreeService) entries(ctx context.Context) ([]model.Worktree, string
 			entries[index].StatusMessage = "worktree checkout is unavailable"
 			continue
 		}
-		status, statusErr := runGitAt(ctx, entries[index].Path, "status", "--porcelain=v1", "--untracked-files=all")
+		status, statusErr := runGitAt(ctx, entries[index].Path, "--no-optional-locks", "status", "--porcelain=v1", "--untracked-files=all")
 		if statusErr != nil {
 			entries[index].StatusState = "unavailable"
 			entries[index].StatusMessage = statusErr.Error()

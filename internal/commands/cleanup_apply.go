@@ -35,10 +35,10 @@ func newCleanupApplyCmd(service *branch.Service) *cobra.Command {
 	options := cleanupApplyOptions{}
 	var before string
 	cmd := &cobra.Command{Use: "apply [branch...]", Short: "Clean up selected or all eligible merged PR branches and linked worktrees", SilenceUsage: true, SilenceErrors: true}
-	cmd.Long = `Name branches explicitly, or use --all to inspect every local branch in a
-complete snapshot of up to 100 branches. Select --local, --origin, or both.
-With --all --local, eligible linked worktrees are planned automatically; unsafe
-entries stay retained with reasons. Incomplete snapshots stop before any writes.
+	cmd.Example = "  gha branches cleanup apply --all --local --before 2026-06-08 --dry-run"
+	cmd.Long = `Name branches explicitly, or use --all to inspect every local branch.
+Select --local, --origin, or both. With --all --local, eligible linked
+worktrees are planned automatically. Unsafe entries are retained with reasons.
 Fresh merged-PR evidence must match the exact local tip, including squash and
 rebase merges. --worktree explicitly selects a linked checkout to retire first.
 Default/base branches, primary/current checkouts and locked worktrees stay protected.
@@ -61,8 +61,8 @@ Results include completed, retained and failed effects and recovery guidance.`
 			}
 			return nil
 		}
-		if len(args) < 1 || len(args) > 100 {
-			return fmt.Errorf("select between 1 and 100 explicit branches")
+		if len(args) == 0 {
+			return fmt.Errorf("name at least one branch or select --all")
 		}
 		return nil
 	}
@@ -99,7 +99,7 @@ Results include completed, retained and failed effects and recovery guidance.`
 	cmd.Flags().BoolVar(&options.local, "local", false, "Delete selected local refs")
 	cmd.Flags().BoolVar(&options.origin, "origin", false, "Delete selected origin refs with exact tip leases")
 	cmd.Flags().BoolVar(&options.dryRun, "dry-run", false, "Preview without prompting or writing")
-	cmd.Flags().BoolVar(&options.all, "all", false, "Plan all local branches and eligible linked worktrees; refuse incomplete snapshots")
+	cmd.Flags().BoolVar(&options.all, "all", false, "Inspect all local branches and include eligible linked worktrees with --local")
 	cmd.Flags().StringArrayVar(&options.force, "force", nil, "Named selected branch to force; repeat per override; execution requires branch-name confirmation")
 	cmd.Flags().StringArrayVar(&options.worktrees, "worktree", nil, "Explicit linked checkout to retire before deleting its selected branch; repeat per checkout")
 	return cmd
@@ -143,8 +143,14 @@ func prepareCleanupApplication(cmd *cobra.Command, service *branch.Service, name
 	if err != nil {
 		return nil, err
 	}
+	entries := make(map[string]*model.BranchCleanupCandidate, len(names))
+	for _, group := range [][]*model.BranchCleanupCandidate{inspection.Candidates, inspection.Excluded} {
+		for _, entry := range group {
+			entries[entry.Name] = entry
+		}
+	}
 	for _, name := range names {
-		candidate := cleanupEntry(inspection, name)
+		candidate := entries[name]
 		result, input := application.planBranch(cmd, inspection, candidate, paths)
 		application.plan.Results = append(application.plan.Results, result)
 		application.inputs[name] = input
@@ -168,16 +174,9 @@ func cleanupBranchSelection(cmd *cobra.Command, names []string, options cleanupA
 	if !options.all {
 		return names, nil
 	}
-	inventory, err := git.NewBranchLister(options.path).List(cmd.Context(), 100)
+	selected, err := git.NewBranchLister(options.path).CleanupBranchNames(cmd.Context())
 	if err != nil {
 		return nil, err
-	}
-	if inventory.LocalTruncated {
-		return nil, fmt.Errorf("local branch snapshot is incomplete (more than 100 branches); use explicit selected batches before bulk cleanup")
-	}
-	selected := make([]string, 0, len(inventory.Local))
-	for _, entry := range inventory.Local {
-		selected = append(selected, entry.Name)
 	}
 	if len(selected) == 0 {
 		return nil, fmt.Errorf("no committed local branches to inspect")

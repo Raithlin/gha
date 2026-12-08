@@ -180,6 +180,10 @@ Original audit priority numbers below are retained for existing task references.
    branch-name confirmation; the override never extends to other branches.
    TASK-008.01 adds `--before YYYY-MM-DD` for review and apply. The filter uses
    the local tip's committer timestamp and an exclusive local calendar date.
+   TASK-008.02 removes the cleanup branch cap and supports `--all` in review
+   and apply. CLI help documents both `--all` and the date cutoff. Read-only
+   review defaults to 30 branches when neither `--all` nor `--limit` is supplied.
+
 ## Deferred
 
 Each proposal must pass the Command Value Test before entering the delivery

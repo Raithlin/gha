@@ -184,11 +184,15 @@ local cleanup candidates. It never deletes branches, fetches, switches the
 checkout, or infers provider safety. Add `--merged-prs` for fresh repository,
 base and exact head evidence across merge strategies and worktree retirement
 previews. Use `--base` to select the local base when
-the cached `origin/HEAD` default is unsuitable.
+the cached `origin/HEAD` default is unsuitable. Review defaults to 30 local
+branches. Use `--all` to review every branch or set `--limit` to any positive
+number to set a smaller review scope.
 
-Use `branches cleanup apply --all --local --dry-run --format json` to preview
-all local branches and automatically assess associated linked worktrees. A
-truncated snapshot stops before any writes. Historical merged-PR head evidence
+Use `branches cleanup apply --all --local --dry-run --format json` to inspect
+every local branch and preview cleanup for eligible branches and linked
+worktrees. Both commands accept `--before YYYY-MM-DD` to retain branches whose local tip committer date
+falls on or after that date in the process timezone. Unreadable tip dates also
+retain the branch when a cutoff is supplied. Historical merged-PR evidence
 continues to work after GitHub automatically deletes origin branches. Optional
 origin cleanup reports an already-deleted ref as absent without requiring its
 unavailable protection signal. Each pending branch is revalidated separately.

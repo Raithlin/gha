@@ -58,9 +58,9 @@ func TestBranchListerCleanupClassifiesBaseCurrentAndUnmergedBranches(t *testing.
 func TestBranchListerCleanupValidatesLimitsAndBase(t *testing.T) {
 	workdir := t.TempDir()
 	runGit(t, workdir, "init", "-b", "main")
-	for _, limit := range []int{0, 101} {
+	for _, limit := range []int{0, -1} {
 		_, err := NewBranchLister(workdir).Cleanup(context.Background(), "main", limit)
-		assert.ErrorContains(t, err, "limit must be between 1 and 100")
+		assert.ErrorContains(t, err, "limit must be at least 1")
 	}
 	_, err := NewBranchLister(workdir).Cleanup(context.Background(), "missing", 1)
 	assert.ErrorContains(t, err, "is not a local branch")
@@ -112,6 +112,33 @@ func TestCleanupExplicitSelectionDoesNotDependOnInventoryPage(t *testing.T) {
 	}
 	_, err = NewBranchLister(root).WithCleanupSelection([]string{"aaa", "zzz"}).Cleanup(context.Background(), "main", 1)
 	require.ErrorContains(t, err, "exceed")
+}
+
+func TestCleanupBranchNamesReadsOnlyLocalRefs(t *testing.T) {
+	root := t.TempDir()
+	lister := NewBranchLister(root)
+	_, err := lister.CleanupBranchNames(context.Background())
+	require.ErrorContains(t, err, "enumerate local branches for cleanup")
+	runGit(t, root, "init", "-b", "main")
+	names, err := lister.CleanupBranchNames(context.Background())
+	require.NoError(t, err)
+	require.Empty(t, names)
+
+	runGit(t, root, "config", "user.name", "Test")
+	runGit(t, root, "config", "user.email", "test@example.com")
+	runGit(t, root, "commit", "--allow-empty", "-m", "initial")
+	runGit(t, root, "tag", "topic/nested")
+	runGit(t, root, "update-ref", "refs/remotes/origin/remote-only", "HEAD")
+	runGit(t, root, "switch", "-c", "topic/nested", "--track", "main")
+	runGit(t, root, "commit", "--allow-empty", "-m", "branch-only commit")
+	names, err = lister.CleanupBranchNames(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, []string{"main", "topic/nested"}, names)
+
+	inspection, err := lister.Inspect(context.Background(), "topic/nested")
+	require.NoError(t, err)
+	require.NotNil(t, inspection.Local.Ahead)
+	require.Equal(t, 1, *inspection.Local.Ahead)
 }
 
 func TestCleanupDateFilterHandlesSkippedMidnightAndMissingObject(t *testing.T) {

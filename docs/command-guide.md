@@ -553,7 +553,10 @@ tip is reachable from the selected base branch. By default the base is the
 cached `origin/HEAD` branch; use `--base` when that cached default is absent or
 when a different local integration branch is the intentional comparison point.
 Every reviewed branch appears in either `candidates` or `excluded`, with a
-machine-readable reason. The result is incomplete when `truncated` is true.
+machine-readable reason. Review inspects up to 30 local branches by default.
+Use `--all` to review every local branch, or `--limit` with any positive
+number to review a specific number of branches. These flags are mutually
+exclusive. The result is incomplete when `truncated` is true.
 
 ```bash
 # Review candidates relative to the repository's cached default branch.
@@ -567,7 +570,7 @@ Add `--before YYYY-MM-DD` to require the local tip commit's committer date to
 be strictly earlier than the requested date in the timezone where GHA runs.
 
 ```bash
-gha branches cleanup --base main --before 2026-06-08 --format json
+gha branches cleanup --all --base main --before 2026-06-08 --format json
 ```
 
 GHA converts the recorded committer timestamp to the local timezone before
@@ -612,8 +615,8 @@ This excerpt omits the full PR and local branch objects. Evidence describes
 this inspection only; it does not authorise a later deletion. Repeat inspection
 after local or provider state changes. The lookup reads one repository, at most
 two PR identities per branch, and one PR detail for an unambiguous identity.
-`--limit` bounds local branches and `truncated` reports omitted branches. Local
-base selection still uses local Git refs and cached `origin/HEAD`; this command
+`--all` reviews every local branch. With smaller reviews, `truncated` reports
+omitted branches. Local base selection still uses local Git refs and cached `origin/HEAD`; this command
 does not fetch or refresh them.
 
 Checked-out branches remain excluded with their worktree path. When their PR
@@ -659,9 +662,8 @@ are reported as retained and prevent branch deletion and linked-worktree
 removal, including with `--force`. A valid cutoff with no matches succeeds
 without changes. Invalid dates fail before cleanup starts.
 
-Bulk discovery requires a complete snapshot of at most 100 local branches.
-If the inventory is truncated, it stops before writing and asks for explicitly
-selected batches. It never silently applies only the first page.
+In both review and apply, `--all` enumerates all local branch names before
+inspection. To act on a smaller set, pass explicit branch names to apply.
 
 Force remains branch-specific. With `--all`, `--force <branch>` does not
 automatically select that branch's worktree for forced removal. Add its exact

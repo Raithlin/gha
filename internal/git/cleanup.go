@@ -16,8 +16,8 @@ import (
 // provider-derived classification. An optional cutoff also requires a local
 // tip committer date before the selected local calendar day.
 func (l *BranchLister) Cleanup(ctx context.Context, base string, limit int) (*model.BranchCleanup, error) {
-	if limit < 1 || limit > 100 {
-		return nil, fmt.Errorf("limit must be between 1 and 100")
+	if limit < 1 {
+		return nil, fmt.Errorf("limit must be at least 1")
 	}
 	resolvedBase, err := l.cleanupBase(ctx, base)
 	if err != nil {
@@ -80,6 +80,15 @@ func (l *BranchLister) Cleanup(ctx context.Context, base string, limit int) (*mo
 		}
 	}
 	return cleanup, nil
+}
+
+// CleanupBranchNames returns the complete snapshot of local branch names.
+func (l *BranchLister) CleanupBranchNames(ctx context.Context) ([]string, error) {
+	output, err := l.run(ctx, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")
+	if err != nil {
+		return nil, fmt.Errorf("enumerate local branches for cleanup: %w", err)
+	}
+	return lines(output), nil
 }
 
 // WithCleanupSelection binds cleanup inspection to explicit local names rather

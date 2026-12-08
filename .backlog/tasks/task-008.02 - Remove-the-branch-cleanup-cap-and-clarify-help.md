@@ -1,11 +1,11 @@
 ---
 id: TASK-008.02
 title: Remove the branch cleanup cap and clarify help
-status: In Progress
+status: Done
 assignee:
   - Codex
 created_date: '2026-12-08T15:10:00Z'
-updated_date: '2026-12-08T15:17:00Z'
+updated_date: '2026-12-08T15:26:00Z'
 labels: []
 dependencies: []
 references:
@@ -14,6 +14,7 @@ references:
   - internal/git/cleanup.go
 documentation:
   - docs/command-guide.md
+  - docs/releases/v0.4.0-beta.2.md
 modified_files:
   - internal/commands/cleanup_bulk_test.go
   - internal/git/cleanup.go
@@ -50,7 +51,7 @@ Large repositories should be able to inspect and clean up all eligible branches 
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [x] #1 Roadmap is mapped and all documentation is current
-- [ ] #2 CI passes, test coverage is 94.51%+
+- [x] #2 CI passes, test coverage is 94.51%+
 - [x] #3 No `--confirm` arguments - the default call executes, `--dry-run` is the alternative
 <!-- DOD:END -->
 
@@ -68,4 +69,12 @@ Expose --all on read-only cleanup too. Resolve it using the same complete local 
 Implemented and verified locally in 0ab7da7 and 087a4b0 on feat/uncap-branch-cleanup. Both review and apply now support --all without a numeric branch ceiling. Read-only review defaults to 30 and rejects an explicit --limit combined with --all.
 
 Regression tests exercised 103 local branches, review and apply date filters, explicit names and normal safety checks. The rebuilt binary reviewed 106 local branches with --all, and both help screens display --before YYYY-MM-DD and examples. Documentation and Groma updated. make check passed with lint and race tests at 95.1% coverage. Committed architecture check passed. Hosted CI remains pending publication.
+
+Build and Test and CodeQL passed on PR #49 at 6e220bdc2305703bfaf586740d518c7c1a2366ea. The PR merged as 4b7c6c672d76b1543a0bd0060ba080e12060b2ec and Go CI passed on the default branch.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Removed the 100-branch cleanup ceiling and made --all available in both review and apply. Read-only review defaults to 30 and accepts either --all or an explicit positive --limit. Help and documentation explain the date cutoff and show examples. Lint, race tests, architecture checks and hosted CI passed, with 95.1% local coverage.
+<!-- SECTION:FINAL_SUMMARY:END -->

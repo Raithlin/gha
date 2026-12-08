@@ -1,11 +1,11 @@
 ---
 id: TASK-008.01
 title: Filter branch cleanup by date
-status: In Progress
+status: Done
 assignee:
   - Codex
 created_date: '2026-12-08T14:42:00Z'
-updated_date: '2026-12-08T14:54:00Z'
+updated_date: '2026-12-08T15:04:00Z'
 labels: []
 dependencies: []
 references:
@@ -15,6 +15,7 @@ references:
   - internal/branch/cleanup.go
 documentation:
   - docs/command-guide.md
+  - docs/releases/v0.4.0-beta.2.md
 modified_files:
   - internal/commands/cleanup_date_test.go
   - pkg/model/cleanup.go
@@ -55,7 +56,7 @@ Cleaning up branches older than a chosen date currently requires listing refs wi
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [x] #1 Roadmap is mapped and all documentation is current
-- [ ] #2 CI passes, test coverage is 94.51%+
+- [x] #2 CI passes, test coverage is 94.51%+
 - [x] #3 No `--confirm` arguments - the default call executes, `--dry-run` is the alternative
 <!-- DOD:END -->
 
@@ -73,4 +74,12 @@ Cleaning up branches older than a chosen date currently requires listing refs wi
 Implemented in 441969b on feat/task-008.01-cleanup-before. Review and apply use the local tip's committer calendar date in the process timezone, including TZ overrides. The cutoff is exclusive and is checked again before writes. Dates on or after the cutoff and unreadable tip dates retain the branch and any linked worktree, including with force.
 
 Verified with the rebuilt binary in text and JSON against Johannesburg and UTC, invalid-input smoke checks, and fixture-based apply tests. make check passed with lint, race-enabled tests, and 95.1% coverage. Architecture and coverage-report tests passed. make architecture-check passed on the implementation commit using the pinned Groma 0.7.7. Hosted CI remains pending on publication.
+
+GitHub Build and Test and CodeQL succeeded on PR #48 at f220cfabe5a413775656cd1c988867f3fe097072. The PR was merged as f6b607c570fe206bd1ab1fc09693f235eaee7e21. Go CI passed on that default-branch commit.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Added --before YYYY-MM-DD to cleanup review and apply. It compares the local tip's committer date in the GHA process timezone and retains branches with dates on or after the cutoff or missing date evidence. Dry-run, execution and revalidation use the same cutoff and existing safety checks. Local lint and race tests passed at 95.1% coverage, and hosted CI passed before and after PR #48 merged.
+<!-- SECTION:FINAL_SUMMARY:END -->

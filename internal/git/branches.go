@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/raithlin/gha/pkg/model"
 )
@@ -16,6 +17,7 @@ import (
 type BranchLister struct {
 	workdir          string
 	cleanupSelection []string
+	cleanupBefore    *time.Time
 }
 
 // NewBranchLister creates a lister rooted at workdir. An empty workdir uses the

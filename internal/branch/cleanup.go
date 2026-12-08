@@ -45,6 +45,10 @@ func (s *Service) Cleanup(ctx context.Context, base string, limit int, repositor
 	defaultBranch, repositoryError := cleanupDefaultBranch(ctx, provider, repository, repositoryError)
 	result.DefaultBranch = defaultBranch
 	for _, entry := range entries {
+		if entry.ExcludedByDate() {
+			result.Excluded = append(result.Excluded, entry)
+			continue
+		}
 		evidence := &model.CleanupMergeEvidence{State: "unavailable", Reason: "provider_unavailable", Repository: repository, ObservedAt: time.Now().UTC().Format(time.RFC3339)}
 		entry.MergeEvidence = evidence
 		if repositoryError != nil {

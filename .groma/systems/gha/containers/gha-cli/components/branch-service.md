@@ -15,7 +15,7 @@ groma:
 description: Combines local branch facts with optional code-host safety signals.
 ---
 
-Coordinates local branch inventory and optional code-host safety signals through interfaces. Inventory stays local unless origin refresh is explicitly selected. Show preserves local facts when provider signals fail. Cleanup preserves offline reachability inspection or requires fresh merged-PR evidence bound to the checkout repository, integration base and exact local tip. Multiple PR identities, unavailable evidence and post-merge commits retain branches. Linked worktrees remain excluded; matching PR heads can include a read-only retirement assessment from the Git adapter. Commands own branch writes; this service never executes cleanup mutations.
+Coordinates local branch inventory and optional code-host safety signals through interfaces. Inventory stays local unless origin refresh is explicitly selected. Show preserves local facts when provider signals fail. Cleanup preserves offline reachability inspection or requires fresh merged-PR evidence bound to the checkout repository, integration base and exact local tip. When the Git adapter excludes a branch by date, the service preserves that exclusion and skips PR and linked-worktree evidence for it. Multiple PR identities, unavailable evidence and post-merge commits retain branches. Linked worktrees remain excluded; matching PR heads can include a read-only retirement assessment from the Git adapter. Commands own branch writes; this service never executes cleanup mutations.
 
 ## Relationships
 

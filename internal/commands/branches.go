@@ -2,6 +2,7 @@ package commands
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -79,6 +80,7 @@ func newBranchesCleanupCmd(services ...*branch.Service) *cobra.Command {
 	var base string
 	var limit int
 	var mergedPRs bool
+	var before string
 	command := &cobra.Command{
 		Use:   "cleanup",
 		Short: "Review bounded local branch cleanup candidates",
@@ -86,8 +88,9 @@ func newBranchesCleanupCmd(services ...*branch.Service) *cobra.Command {
 
 A branch is a cleanup candidate only when its tip is reachable from --base.
 Without --base, GHA uses the cached origin/HEAD branch and requires that branch
-to exist locally. This is not an age-based "stale" classification; provider
-safety is not inferred and this command does not delete any branch.
+to exist locally. Provider safety is not inferred and this command does not
+delete any branch. --before YYYY-MM-DD also requires the local tip's committer
+date to be strictly earlier than that date in the local timezone.
 
 With --merged-prs, query fresh PR evidence from the checkout's fetch origin.
 Candidates require one merged PR whose repository, base, head branch and exact
@@ -101,11 +104,15 @@ bounds the number of local branches inspected. No fetch or write occurs.`,
 			if err != nil {
 				return err
 			}
+			cutoff, err := parseCleanupBefore(cmd, before)
+			if err != nil {
+				return renderCommandError(cmd, outputFormat, "invalid_argument", err)
+			}
 			var service *branch.Service
 			if len(services) > 0 {
 				service = services[0]
 			}
-			service = service.WithLister(git.NewBranchLister(path))
+			service = service.WithLister(git.NewBranchLister(path).WithCleanupBefore(cutoff))
 			var repository model.RepositoryRef
 			var repositoryError error
 			if mergedPRs {
@@ -124,6 +131,7 @@ bounds the number of local branches inspected. No fetch or write occurs.`,
 	command.Flags().StringVar(&path, "path", "", "Local Git checkout to inspect")
 	command.Flags().StringVar(&base, "base", "", "Local branch that candidate tips must be reachable from")
 	command.Flags().IntVarP(&limit, "limit", "l", 30, "Maximum local branches to review (1-100)")
+	command.Flags().StringVar(&before, "before", "", cleanupBeforeHelp)
 	command.Flags().BoolVar(&mergedPRs, "merged-prs", false, "Require fresh merged-PR evidence matching each exact local branch tip")
 	var service *branch.Service
 	if len(services) > 0 {
@@ -131,4 +139,17 @@ bounds the number of local branches inspected. No fetch or write occurs.`,
 	}
 	command.AddCommand(newCleanupApplyCmd(service))
 	return command
+}
+
+const cleanupBeforeHelp = "Require a tip committer date before this local date (YYYY-MM-DD)"
+
+func parseCleanupBefore(cmd *cobra.Command, value string) (*time.Time, error) {
+	if !cmd.Flags().Changed("before") {
+		return nil, nil
+	}
+	cutoff, err := time.Parse(time.DateOnly, value)
+	if err != nil {
+		return nil, fmt.Errorf("--before %q must be a valid calendar date in YYYY-MM-DD format", value)
+	}
+	return &cutoff, nil
 }

@@ -38,3 +38,14 @@ type CleanupBranchResult struct {
 	Recovery     string                `json:"recovery,omitempty" yaml:"recovery,omitempty"`
 	Evidence     *CleanupMergeEvidence `json:"merge_evidence,omitempty" yaml:"merge_evidence,omitempty"`
 }
+
+// Cleanup date exclusions apply independently of merge evidence and force.
+const (
+	CleanupTipAtOrAfterCutoff = "tip_at_or_after_cutoff"
+	CleanupTipDateUnavailable = "tip_committer_date_unavailable"
+)
+
+// ExcludedByDate reports whether the branch failed the optional tip date filter.
+func (c *BranchCleanupCandidate) ExcludedByDate() bool {
+	return c.Reason == CleanupTipAtOrAfterCutoff || c.Reason == CleanupTipDateUnavailable
+}

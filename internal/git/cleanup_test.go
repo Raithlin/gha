@@ -2,9 +2,11 @@ package git
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -110,4 +112,40 @@ func TestCleanupExplicitSelectionDoesNotDependOnInventoryPage(t *testing.T) {
 	}
 	_, err = NewBranchLister(root).WithCleanupSelection([]string{"aaa", "zzz"}).Cleanup(context.Background(), "main", 1)
 	require.ErrorContains(t, err, "exceed")
+}
+
+func TestCleanupDateFilterHandlesSkippedMidnightAndMissingObject(t *testing.T) {
+	zone, err := time.LoadLocation("America/Sao_Paulo")
+	require.NoError(t, err)
+	previous := time.Local
+	t.Cleanup(func() { time.Local = previous })
+	time.Local = zone
+
+	root := t.TempDir()
+	runGit(t, root, "init", "-b", "main")
+	runGit(t, root, "config", "user.name", "Test")
+	runGit(t, root, "config", "user.email", "test@example.com")
+	t.Setenv("GIT_COMMITTER_DATE", "2018-11-04T02:59:59Z")
+	runGit(t, root, "commit", "--allow-empty", "-m", "before local date change")
+	runGit(t, root, "branch", "older")
+	t.Setenv("GIT_COMMITTER_DATE", "2018-11-04T03:00:00Z")
+	runGit(t, root, "commit", "--allow-empty", "-m", "after midnight was skipped")
+	runGit(t, root, "branch", "boundary")
+	runGit(t, root, "checkout", "-b", "missing")
+	runGit(t, root, "commit", "--allow-empty", "-m", "tip object to remove")
+	sha := strings.TrimSpace(runGit(t, root, "rev-parse", "HEAD"))
+	runGit(t, root, "checkout", "main")
+	require.NoError(t, os.Remove(filepath.Join(root, ".git", "objects", sha[:2], sha[2:])))
+
+	cutoff := time.Date(2018, time.November, 4, 0, 0, 0, 0, time.UTC)
+	result, err := NewBranchLister(root).WithCleanupBefore(&cutoff).Cleanup(context.Background(), "main", 30)
+	require.NoError(t, err)
+	require.Len(t, result.Candidates, 1)
+	assert.Equal(t, "older", result.Candidates[0].Name)
+	reasons := map[string]string{}
+	for _, entry := range result.Excluded {
+		reasons[entry.Name] = entry.Reason
+	}
+	assert.Equal(t, model.CleanupTipAtOrAfterCutoff, reasons["boundary"])
+	assert.Equal(t, model.CleanupTipDateUnavailable, reasons["missing"])
 }

@@ -4,14 +4,17 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/raithlin/gha/pkg/model"
 )
 
 // Cleanup returns a bounded, read-only review of local cleanup candidates.
 // A candidate's tip must be reachable from the selected base; it is not an
-// age-based or provider-derived "stale" classification.
+// provider-derived classification. An optional cutoff also requires a local
+// tip committer date before the selected local calendar day.
 func (l *BranchLister) Cleanup(ctx context.Context, base string, limit int) (*model.BranchCleanup, error) {
 	if limit < 1 || limit > 100 {
 		return nil, fmt.Errorf("limit must be between 1 and 100")
@@ -55,6 +58,9 @@ func (l *BranchLister) Cleanup(ctx context.Context, base string, limit int) (*mo
 		case branch.Current:
 			candidate.Reason = "current_branch"
 			cleanup.Excluded = append(cleanup.Excluded, candidate)
+		case l.excludedByCleanupDate(ctx, candidate):
+			candidate.WorktreePath = worktreePaths[branch.Name]
+			cleanup.Excluded = append(cleanup.Excluded, candidate)
 		case worktreePaths[branch.Name] != "":
 			candidate.Reason = "checked_out_in_worktree"
 			candidate.WorktreePath = worktreePaths[branch.Name]
@@ -82,6 +88,38 @@ func (l *BranchLister) WithCleanupSelection(names []string) *BranchLister {
 	selected := *l
 	selected.cleanupSelection = append([]string{}, names...)
 	return &selected
+}
+
+// WithCleanupBefore adds an optional exclusive calendar-date cutoff to cleanup inspection.
+func (l *BranchLister) WithCleanupBefore(before *time.Time) *BranchLister {
+	filtered := *l
+	filtered.cleanupBefore = before
+	return &filtered
+}
+
+func (l *BranchLister) excludedByCleanupDate(ctx context.Context, candidate *model.BranchCleanupCandidate) bool {
+	if l.cleanupBefore == nil {
+		return false
+	}
+	// Read the exact inspected object without letting replacement refs or a
+	// partial clone fetch provide different evidence.
+	cmd := exec.CommandContext(ctx, "git", "--no-replace-objects", "show", "-s", "--no-notes", "--no-show-signature", "--format=%ct", candidate.Local.SHA, "--")
+	cmd.Dir = l.workdir
+	cmd.Env = append(cmd.Environ(), "GIT_NO_LAZY_FETCH=1")
+	output, err := cmd.Output()
+	seconds, parseErr := strconv.ParseInt(strings.TrimSpace(string(output)), 10, 64)
+	if err != nil || parseErr != nil {
+		candidate.Reason = model.CleanupTipDateUnavailable
+		return true
+	}
+	// Compare calendar dates even in zones where a clock change skips midnight.
+	year, month, day := time.Unix(seconds, 0).In(time.Local).Date()
+	localDate := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+	if localDate.Before(*l.cleanupBefore) {
+		return false
+	}
+	candidate.Reason = model.CleanupTipAtOrAfterCutoff
+	return true
 }
 
 func (l *BranchLister) selectedCleanupBranches(ctx context.Context, current string, limit int) (listedBranches, error) {

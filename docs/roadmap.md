@@ -147,7 +147,7 @@ Original audit priority numbers below are retained for existing task references.
 | Priority | Current implementation evidence | Remaining gap |
 | --- | --- | --- |
 | 4. Package managers | [Homebrew tap](https://github.com/Raithlin/homebrew-tap) installs published macOS binaries; [GoReleaser](../.goreleaser.yaml) defines native Linux packages and checksums; [skill compatibility](../internal/commands/skill_compatibility.go) is enforced. | TASK-006 delivers maintained distribution with native install/upgrade CI and verified tap credentials. Linux packages first ship in a release containing this configuration. See [distribution](package-distribution.md) for the Linux decision and release requirements. |
-| 6. Coordinated cleanup — High priority | [Cleanup inspection](../internal/branch/cleanup.go) offers offline reachability or fresh exact merged-PR head evidence and linked-worktree retirement previews; [branch delete](../internal/commands/branch.go) owns individual writes. | TASK-008 implements selected worktree retirement and local/origin deletion with revalidation, per-target recovery and confirmed branch-specific force; Bulk selection and already-deleted origin handling are being added to [PR #38](https://github.com/Raithlin/gha/pull/38); hosted CI must verify the updated head. |
+| 6. Coordinated cleanup — High priority | [Cleanup inspection](../internal/branch/cleanup.go) offers offline reachability or fresh exact merged-PR head evidence and linked-worktree retirement previews; [branch delete](../internal/commands/branch.go) owns individual writes. | TASK-008 implements selected worktree retirement and local/origin deletion with revalidation, per-target recovery and confirmed branch-specific force; bulk selection and already-deleted origin handling shipped in [PR #38](https://github.com/Raithlin/gha/pull/38). TASK-008.01 adds a shared date cutoff for review and apply. |
 | 7. Repository creation | The [command tree](../internal/commands/root.go) and [inventory](../internal/commands/capabilities.go) have no `repo create` command. | Coordinate repository creation, remote setup, and optional branch publication with per-step recovery. |
 
 4. **Package-manager distribution (TASK-006, implemented).** The Homebrew tap starts with
@@ -178,6 +178,8 @@ Original audit priority numbers below are retained for existing task references.
    explicit local/origin targets and selected linked-worktree retirement. A named
    `--force <branch>` may discard commits and checkout files only after explicit
    branch-name confirmation; the override never extends to other branches.
+   TASK-008.01 adds `--before YYYY-MM-DD` for review and apply. The filter uses
+   the local tip's committer timestamp and an exclusive local calendar date.
 ## Deferred
 
 Each proposal must pass the Command Value Test before entering the delivery

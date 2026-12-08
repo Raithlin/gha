@@ -563,6 +563,20 @@ gha branches cleanup --format json
 gha branches cleanup --base main --limit 50
 ```
 
+Add `--before YYYY-MM-DD` to require the local tip commit's committer date to
+be strictly earlier than the requested date in the timezone where GHA runs.
+
+```bash
+gha branches cleanup --base main --before 2026-06-08 --format json
+```
+
+GHA converts the recorded committer timestamp to the local timezone before
+comparing calendar dates. Set `TZ` for the process to use a specific timezone.
+Tips on the cutoff date or later are excluded
+with `tip_at_or_after_cutoff`. Tips whose committer timestamp cannot be read
+are excluded with `tip_committer_date_unavailable`. The review limit still
+bounds the number of branches inspected before date filtering.
+
 Use fresh GitHub evidence to recognise merged branches after squash or rebase:
 
 ```bash
@@ -633,6 +647,17 @@ retained with reasons. Omit `--dry-run` to apply the whole reviewed batch in
 one invocation. Each branch is revalidated immediately before its own writes,
 so deleting one branch does not prevent the remaining branches from completing.
 This command leaves GitHub branches alone unless you also select `--origin`.
+
+Use the same cutoff for a bulk or explicitly named apply:
+
+```bash
+gha branches cleanup apply --all --local --base master --before 2026-06-08 --dry-run
+```
+
+Dry-run and execution apply the same cutoff and safety checks. Date exclusions
+are reported as retained and prevent branch deletion and linked-worktree
+removal, including with `--force`. A valid cutoff with no matches succeeds
+without changes. Invalid dates fail before cleanup starts.
 
 Bulk discovery requires a complete snapshot of at most 100 local branches.
 If the inventory is truncated, it stops before writing and asks for explicitly

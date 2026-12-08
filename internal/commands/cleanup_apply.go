@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/raithlin/gha/internal/branch"
 	"github.com/raithlin/gha/internal/git"
@@ -16,6 +17,7 @@ import (
 
 type cleanupApplyOptions struct {
 	path, base, format         string
+	before                     *time.Time
 	local, origin, dryRun, all bool
 	force, worktrees           []string
 }
@@ -31,6 +33,7 @@ type cleanupApplication struct {
 
 func newCleanupApplyCmd(service *branch.Service) *cobra.Command {
 	options := cleanupApplyOptions{}
+	var before string
 	cmd := &cobra.Command{Use: "apply [branch...]", Short: "Clean up selected or all eligible merged PR branches and linked worktrees", SilenceUsage: true, SilenceErrors: true}
 	cmd.Long = `Name branches explicitly, or use --all to inspect every local branch in a
 complete snapshot of up to 100 branches. Select --local, --origin, or both.
@@ -39,6 +42,8 @@ entries stay retained with reasons. Incomplete snapshots stop before any writes.
 Fresh merged-PR evidence must match the exact local tip, including squash and
 rebase merges. --worktree explicitly selects a linked checkout to retire first.
 Default/base branches, primary/current checkouts and locked worktrees stay protected.
+--before YYYY-MM-DD requires the local tip's committer date to be strictly
+earlier than that date in the local timezone, even for forced cleanup.
 
 --dry-run returns the complete plan without prompting or writing. Otherwise the
 operation executes after fresh revalidation. --force <branch> bypasses merge and
@@ -66,6 +71,10 @@ Results include completed, retained and failed effects and recovery guidance.`
 		if err != nil {
 			return err
 		}
+		options.before, err = parseCleanupBefore(cmd, before)
+		if err != nil {
+			return renderCommandError(cmd, format, "invalid_argument", err)
+		}
 		application, err := prepareCleanupApplication(cmd, service, names, options)
 		if err != nil {
 			return renderCommandError(cmd, format, "branch_cleanup_failed", err)
@@ -84,6 +93,7 @@ Results include completed, retained and failed effects and recovery guidance.`
 		return nil
 	}
 	cmd.Flags().StringVar(&options.path, "path", "", "Local source checkout")
+	cmd.Flags().StringVar(&before, "before", "", cleanupBeforeHelp)
 	cmd.Flags().StringVar(&options.base, "base", "", "Local integration base (defaults to cached origin/HEAD)")
 	cmd.Flags().StringVarP(&options.format, "format", "f", "text", "Output format (text, json, yaml)")
 	cmd.Flags().BoolVar(&options.local, "local", false, "Delete selected local refs")
@@ -120,8 +130,7 @@ func prepareCleanupApplication(cmd *cobra.Command, service *branch.Service, name
 	if err != nil {
 		return nil, err
 	}
-	local := git.NewBranchLister(options.path).WithCleanupSelection(names)
-	application := &cleanupApplication{options: options, service: service.WithLister(local), repository: repository, names: names, plan: &model.CleanupExecution{SchemaVersion: model.CleanupExecutionSchemaVersion, DryRun: options.dryRun, Results: []*model.CleanupBranchResult{}}, inputs: map[string]git.CleanupDeleteOptions{}}
+	application := &cleanupApplication{options: options, service: service, repository: repository, names: names, plan: &model.CleanupExecution{SchemaVersion: model.CleanupExecutionSchemaVersion, DryRun: options.dryRun, Results: []*model.CleanupBranchResult{}}, inputs: map[string]git.CleanupDeleteOptions{}}
 	application.plan.Selection = "explicit"
 	if options.all {
 		application.plan.Selection = "all"
@@ -151,7 +160,7 @@ func (a *cleanupApplication) inspect(cmd *cobra.Command, selected ...string) (*m
 	if len(selected) > 0 {
 		names = selected
 	}
-	service := a.service.WithLister(git.NewBranchLister(a.options.path).WithCleanupSelection(names))
+	service := a.service.WithLister(git.NewBranchLister(a.options.path).WithCleanupSelection(names).WithCleanupBefore(a.options.before))
 	return service.Cleanup(cmd.Context(), a.options.base, len(names), a.repository, nil, true)
 }
 
@@ -227,6 +236,10 @@ func cleanupSelectedPaths(cmd *cobra.Command, options cleanupApplyOptions, inspe
 
 func (a *cleanupApplication) planBranch(cmd *cobra.Command, inspection *model.BranchCleanup, entry *model.BranchCleanupCandidate, paths map[string]bool) (*model.CleanupBranchResult, git.CleanupDeleteOptions) {
 	result, input := a.retainedBranchPlan(inspection, entry, paths)
+	if entry.ExcludedByDate() {
+		result.Reason = entry.Reason
+		return result, input
+	}
 	if inspection.DefaultBranch == "" {
 		result.Reason = "default branch unavailable; retry provider inspection"
 		return result, input

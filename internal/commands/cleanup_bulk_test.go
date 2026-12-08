@@ -175,17 +175,24 @@ func TestCleanupBulkAndNamedSelectionsBeyondOneHundred(t *testing.T) {
 		require.Equal(t, before, runCommandGit(t, root, "show-ref"))
 	}
 
+	reviewArgs := []string{"cleanup", "--path", root, "--base", "main", "--before", "2026-06-08", "--format", "json"}
+	for _, selection := range [][]string{{"--all"}, {"--limit", "103"}} {
+		cmd := newBranchesCmd(branch.NewService(git.NewBranchLister(root)))
+		var out bytes.Buffer
+		cmd.SetOut(&out)
+		cmd.SetArgs(append(reviewArgs, selection...))
+		require.NoError(t, cmd.Execute())
+		var review model.BranchCleanup
+		require.NoError(t, json.Unmarshal(out.Bytes(), &review))
+		require.False(t, review.Truncated)
+		require.Len(t, review.Candidates, 1)
+		require.Len(t, review.Excluded, len(names))
+		require.Equal(t, "topic", review.Candidates[0].Name)
+	}
 	cmd := newBranchesCmd(branch.NewService(git.NewBranchLister(root)))
-	var out bytes.Buffer
-	cmd.SetOut(&out)
-	cmd.SetArgs([]string{"cleanup", "--path", root, "--base", "main", "--limit", "103", "--before", "2026-06-08", "--format", "json"})
-	require.NoError(t, cmd.Execute())
-	var review model.BranchCleanup
-	require.NoError(t, json.Unmarshal(out.Bytes(), &review))
-	require.False(t, review.Truncated)
-	require.Len(t, review.Candidates, 1)
-	require.Len(t, review.Excluded, len(names))
-	require.Equal(t, "topic", review.Candidates[0].Name)
+	cmd.SetErr(&bytes.Buffer{})
+	cmd.SetArgs(append(reviewArgs, "--all", "--limit", "30"))
+	require.ErrorContains(t, cmd.Execute(), "cannot combine --all with --limit")
 
 	result, err := runBulkCleanup(t, root, p, "--all", "--local", "--before", "2026-06-08")
 	require.NoError(t, err)

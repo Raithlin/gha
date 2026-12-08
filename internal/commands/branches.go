@@ -80,11 +80,12 @@ func newBranchesCleanupCmd(services ...*branch.Service) *cobra.Command {
 	var base string
 	var limit int
 	var mergedPRs bool
+	var all bool
 	var before string
 	command := &cobra.Command{
 		Use:     "cleanup",
 		Short:   "Review bounded local branch cleanup candidates",
-		Example: "  gha branches cleanup --base main --before 2026-06-08",
+		Example: "  gha branches cleanup --all --base main --before 2026-06-08",
 		Long: `Review local branches without changing Git or origin.
 
 A branch is a cleanup candidate only when its tip is reachable from --base.
@@ -98,9 +99,9 @@ Candidates require one merged PR whose repository, base, head branch and exact
 head commit match the local tip. This recognises squash and rebase merges.
 Reused names, unavailable evidence and checked-out branches are retained.
 Each branch lookup reads at most two PR identities and one PR detail. --limit
-bounds the number of local branches reviewed and defaults to 30. Use
-cleanup apply --all --dry-run with an explicit deletion target to preview
-all eligible branches. No fetch or write occurs.`,
+bounds the number of local branches reviewed and defaults to 30. Use --all to
+review every local branch. Choose either --all or an explicit --limit. No
+fetch or write occurs.`,
 		Args: noArgsWithFormat(&format),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			outputFormat, err := output.ParseFormat(format)
@@ -111,17 +112,30 @@ all eligible branches. No fetch or write occurs.`,
 			if err != nil {
 				return renderCommandError(cmd, outputFormat, "invalid_argument", err)
 			}
+			if all && cmd.Flags().Changed("limit") {
+				return renderCommandError(cmd, outputFormat, "invalid_argument", fmt.Errorf("cannot combine --all with --limit"))
+			}
+			lister := git.NewBranchLister(path).WithCleanupBefore(cutoff)
+			reviewLimit := limit
+			if all {
+				names, err := lister.CleanupBranchNames(cmd.Context())
+				if err != nil {
+					return renderCommandError(cmd, outputFormat, "branch_cleanup_failed", err)
+				}
+				lister = lister.WithCleanupSelection(names)
+				reviewLimit = max(1, len(names))
+			}
 			var service *branch.Service
 			if len(services) > 0 {
 				service = services[0]
 			}
-			service = service.WithLister(git.NewBranchLister(path).WithCleanupBefore(cutoff))
+			service = service.WithLister(lister)
 			var repository model.RepositoryRef
 			var repositoryError error
 			if mergedPRs {
 				repository, repositoryError = git.PRFetchRepository(cmd.Context(), path, "")
 			}
-			cleanup, err := service.Cleanup(cmd.Context(), base, limit, repository, repositoryError, mergedPRs)
+			cleanup, err := service.Cleanup(cmd.Context(), base, reviewLimit, repository, repositoryError, mergedPRs)
 			if err != nil {
 				return renderCommandError(cmd, outputFormat, "branch_cleanup_failed", err)
 			}
@@ -134,6 +148,7 @@ all eligible branches. No fetch or write occurs.`,
 	command.Flags().StringVar(&path, "path", "", "Local Git checkout to inspect")
 	command.Flags().StringVar(&base, "base", "", "Local branch that candidate tips must be reachable from")
 	command.Flags().IntVarP(&limit, "limit", "l", 30, "Maximum local branches to review (at least 1)")
+	command.Flags().BoolVar(&all, "all", false, "Review every local branch; cannot combine with --limit")
 	command.Flags().StringVar(&before, "before", "", cleanupBeforeHelp)
 	command.Flags().BoolVar(&mergedPRs, "merged-prs", false, "Require fresh merged-PR evidence matching each exact local branch tip")
 	var service *branch.Service

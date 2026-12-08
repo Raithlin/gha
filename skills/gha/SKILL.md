@@ -185,12 +185,12 @@ checkout, or infers provider safety. Add `--merged-prs` for fresh repository,
 base and exact head evidence across merge strategies and worktree retirement
 previews. Use `--base` to select the local base when
 the cached `origin/HEAD` default is unsuitable. Review defaults to 30 local
-branches. Set `--limit` to any positive number to change that bound.
+branches. Use `--all` to review every branch or set `--limit` to any positive
+number to set a smaller review scope.
 
 Use `branches cleanup apply --all --local --dry-run --format json` to inspect
 every local branch and preview cleanup for eligible branches and linked
-worktrees. The review limit applies only to read-only review. Both commands
-accept `--before YYYY-MM-DD` to retain branches whose local tip committer date
+worktrees. Both commands accept `--before YYYY-MM-DD` to retain branches whose local tip committer date
 falls on or after that date in the process timezone. Unreadable tip dates also
 retain the branch when a cutoff is supplied. Historical merged-PR evidence
 continues to work after GitHub automatically deletes origin branches. Optional

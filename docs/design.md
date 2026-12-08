@@ -223,7 +223,8 @@ The first five stages have been delivered in this order:
    "stale" classification.
 
 `branches cleanup apply` accepts explicit branch names or `--all` to inspect
-every local branch. It uses fresh merged-PR evidence even after GitHub deletes
+every local branch. Read-only review also accepts `--all` and defaults to a
+30-branch view. Apply uses fresh merged-PR evidence even after GitHub deletes
 the origin branch. Both review and apply support `--before YYYY-MM-DD` to
 compare the local tip committer date in the process timezone. Apply coordinates
 selected worktree retirement and local/origin ref deletion, with dry-run plans,

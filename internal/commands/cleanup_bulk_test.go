@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/raithlin/gha/internal/branch"
 	"github.com/raithlin/gha/internal/git"
@@ -142,17 +143,55 @@ func TestCleanupAlreadyDeletedOriginDoesNotBlockProvenLocalMerge(t *testing.T) {
 	require.Equal(t, 0, p.safetyReads)
 }
 
-func TestCleanupBulkRejectsIncompleteOrMixedSelections(t *testing.T) {
+func TestCleanupBulkAndNamedSelectionsBeyondOneHundred(t *testing.T) {
+	useCleanupTestTimezone(t, time.UTC)
 	root, base := cleanupApplyFixture(t)
+	old := datedCleanupCommit(t, root, "2026-06-07T23:59:59Z")
+	runCommandGit(t, root, "branch", "-f", "topic", old)
+	base.pr.Head.SHA = old
 	p := &bulkCleanupProvider{cleanupApplyProvider: base, records: map[string]*model.PullRequest{"topic": base.pr}}
+	boundary := datedCleanupCommit(t, root, "2026-06-08T00:00:00Z")
+	names := []string{"topic"}
+	for i := 0; i < 101; i++ {
+		name := fmt.Sprintf("extra-%03d", i)
+		runCommandGit(t, root, "branch", name, boundary)
+		names = append(names, name)
+	}
+	runCommandGit(t, root, "tag", "extra-100", boundary)
 	_, err := runBulkCleanup(t, root, p, "--all", "topic", "--local")
 	require.ErrorContains(t, err, "cannot combine")
-	for i := 0; i < 100; i++ {
-		runCommandGit(t, root, "branch", fmt.Sprintf("extra-%03d", i))
+
+	flags := []string{"--local", "--before", "2026-06-08", "--dry-run"}
+	before := runCommandGit(t, root, "show-ref")
+	for _, tc := range []struct {
+		selection []string
+		count     int
+	}{{[]string{"--all"}, len(names) + 1}, {names, len(names)}} {
+		plan, err := runBulkCleanup(t, root, p, append(tc.selection, flags...)...)
+		require.NoError(t, err)
+		require.Len(t, plan.Results, tc.count)
+		require.Equal(t, "planned", bulkResult(t, plan, "topic").Local)
+		require.Equal(t, "tip_at_or_after_cutoff", bulkResult(t, plan, "extra-100").Reason)
+		require.Equal(t, before, runCommandGit(t, root, "show-ref"))
 	}
-	_, err = runBulkCleanup(t, root, p, "--all", "--local", "--dry-run")
-	require.ErrorContains(t, err, "incomplete")
-	require.NotEmpty(t, runCommandGit(t, root, "rev-parse", "topic"))
+
+	cmd := newBranchesCmd(branch.NewService(git.NewBranchLister(root)))
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetArgs([]string{"cleanup", "--path", root, "--base", "main", "--limit", "103", "--before", "2026-06-08", "--format", "json"})
+	require.NoError(t, cmd.Execute())
+	var review model.BranchCleanup
+	require.NoError(t, json.Unmarshal(out.Bytes(), &review))
+	require.False(t, review.Truncated)
+	require.Len(t, review.Candidates, 1)
+	require.Len(t, review.Excluded, len(names))
+	require.Equal(t, "topic", review.Candidates[0].Name)
+
+	result, err := runBulkCleanup(t, root, p, "--all", "--local", "--before", "2026-06-08")
+	require.NoError(t, err)
+	require.Equal(t, "completed", bulkResult(t, result, "topic").Local)
+	require.Equal(t, "retained", bulkResult(t, result, "extra-100").Local)
+	require.Equal(t, boundary, strings.TrimSpace(runCommandGit(t, root, "rev-parse", "refs/heads/extra-100")))
 }
 
 func TestCleanupBulkForceNeedsExplicitWorktreeAndConfirmation(t *testing.T) {

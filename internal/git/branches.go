@@ -148,7 +148,7 @@ type listedBranches struct {
 }
 
 func (l *BranchLister) listLocal(ctx context.Context, current string, limit int) (listedBranches, error) {
-	output, err := l.run(ctx, "for-each-ref", "--format=%(refname:short)\t%(objectname)\t%(upstream:short)\t%(upstream)", "refs/heads")
+	output, err := l.run(ctx, "for-each-ref", "--format=%(refname:lstrip=2)\t%(objectname)\t%(upstream:short)\t%(upstream)", "refs/heads")
 	if err != nil {
 		return listedBranches{}, fmt.Errorf("list local branches: %w", err)
 	}
@@ -192,7 +192,7 @@ func (l *BranchLister) listOrigin(ctx context.Context, limit int) ([]*model.Bran
 }
 
 func (l *BranchLister) inspectLocal(ctx context.Context, name, current string) (*model.Branch, error) {
-	output, err := l.run(ctx, "for-each-ref", "--format=%(refname:short)\t%(objectname)\t%(upstream:short)\t%(upstream)", "refs/heads/"+name)
+	output, err := l.run(ctx, "for-each-ref", "--format=%(refname:lstrip=2)\t%(objectname)\t%(upstream:short)\t%(upstream)", "refs/heads/"+name)
 	if err != nil {
 		return nil, fmt.Errorf("inspect local branch: %w", err)
 	}
@@ -261,7 +261,7 @@ func (l *BranchLister) populateDivergence(ctx context.Context, branch *model.Bra
 		}
 		return
 	}
-	ahead, behind, err := l.divergence(ctx, branch.Name, upstreamRef)
+	ahead, behind, err := l.divergence(ctx, "refs/heads/"+branch.Name, upstreamRef)
 	if err != nil {
 		branch.DivergenceMessage = err.Error()
 		return
@@ -273,7 +273,7 @@ func (l *BranchLister) populateDivergence(ctx context.Context, branch *model.Bra
 func (l *BranchLister) divergence(ctx context.Context, branch, upstream string) (int, int, error) {
 	output, err := l.run(ctx, "rev-list", "--left-right", "--count", branch+"..."+upstream)
 	if err != nil {
-		return 0, 0, fmt.Errorf("compare %s with %s: %w", branch, upstream, err)
+		return 0, 0, fmt.Errorf("compare %s with %s: %w", strings.TrimPrefix(branch, "refs/heads/"), upstream, err)
 	}
 	fields := strings.Fields(output)
 	if len(fields) != 2 {

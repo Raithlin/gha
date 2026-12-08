@@ -135,9 +135,9 @@ Run `gha <command> --help` for command options.
 | Find PRs awaiting your review | `gha prs --queue --limit 10` |
 | Inspect another GitHub repository | `gha prs --repo owner/repo --limit 10` |
 | Inspect local branches | `gha branches` |
-| See branches worth checking for cleanup | `gha branches cleanup` |
+| Review local branch cleanup candidates older than a date | `gha branches cleanup --before 2026-06-08` |
 | Recognise merged PR branches after squash or rebase | `gha branches cleanup --merged-prs` |
-| Preview cleanup of all eligible local branches and worktrees | `gha branches cleanup apply --all --local --dry-run` |
+| Preview cleanup across all eligible local branches and worktrees before a date | `gha branches cleanup apply --all --local --before 2026-06-08 --dry-run` |
 | List local worktrees | `gha worktrees` |
 | Analyze repository history, storage, and large files | `gha analyze` |
 | List recent published releases | `gha releases --limit 10` |

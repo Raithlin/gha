@@ -553,7 +553,9 @@ tip is reachable from the selected base branch. By default the base is the
 cached `origin/HEAD` branch; use `--base` when that cached default is absent or
 when a different local integration branch is the intentional comparison point.
 Every reviewed branch appears in either `candidates` or `excluded`, with a
-machine-readable reason. The result is incomplete when `truncated` is true.
+machine-readable reason. Review inspects up to 30 local branches by default.
+Use `--limit` with any positive number to review a different number of
+branches. The result is incomplete when `truncated` is true.
 
 ```bash
 # Review candidates relative to the repository's cached default branch.
@@ -659,9 +661,9 @@ are reported as retained and prevent branch deletion and linked-worktree
 removal, including with `--force`. A valid cutoff with no matches succeeds
 without changes. Invalid dates fail before cleanup starts.
 
-Bulk discovery requires a complete snapshot of at most 100 local branches.
-If the inventory is truncated, it stops before writing and asks for explicitly
-selected batches. It never silently applies only the first page.
+Bulk apply enumerates all local branch names before planning. The review
+command's `--limit` applies only to read-only review. Use explicit branch names
+when you want to clean up a smaller set.
 
 Force remains branch-specific. With `--all`, `--force <branch>` does not
 automatically select that branch's worktree for forced removal. Add its exact

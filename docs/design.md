@@ -228,8 +228,9 @@ every local branch. Read-only review also accepts `--all` and defaults to a
 the origin branch. Both review and apply support `--before YYYY-MM-DD` to
 compare the local tip committer date in the process timezone. Apply coordinates
 selected worktree retirement and local/origin ref deletion, with dry-run plans,
-exact commit checks and per-effect
-recovery. A branch-specific `--force <branch>` permits intentional data loss only
+exact commit checks and per-effect recovery. With `--all --local-branches-only`,
+apply selects local refs and retains linked worktrees and their checked-out
+branches. The mode rejects explicit origin or worktree targets. A branch-specific `--force <branch>` permits intentional data loss only
 after exact branch-name confirmation. Default/base branches, primary/current
 checkouts, locks and origin policy remain protected.
 

@@ -57,8 +57,9 @@ func TestCleanupExecutionPreservesEffectsAndRecovery(t *testing.T) {
 
 	var text, jsonOutput bytes.Buffer
 	result.Selection = "all"
+	result.LocalBranchesOnly = true
 	require.NoError(t, CleanupExecution(&text, Text, result))
-	require.Contains(t, text.String(), "Cleanup selection: all")
+	require.Contains(t, text.String(), "Cleanup selection: all (local branches only)")
 	require.Contains(t, text.String(), "origin: failed")
 	require.Contains(t, text.String(), "worktree: completed")
 	require.Contains(t, text.String(), "recreate checkout")
@@ -68,6 +69,7 @@ func TestCleanupExecutionPreservesEffectsAndRecovery(t *testing.T) {
 	var decoded model.CleanupExecution
 	require.NoError(t, json.Unmarshal(jsonOutput.Bytes(), &decoded))
 	require.Equal(t, "retained", decoded.Results[0].Local)
+	require.True(t, decoded.LocalBranchesOnly)
 	probe := &failAfterWriter{failAt: 100}
 	require.NoError(t, CleanupExecution(probe, Text, result))
 	for failAt := 1; failAt <= probe.writes; failAt++ {

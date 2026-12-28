@@ -145,6 +145,8 @@ latest observation on timeout or cancellation. See the
    TASK-008.02 removes the cleanup branch cap and supports `--all` in review
    and apply. CLI help documents both `--all` and the date cutoff. Read-only
    review defaults to 30 branches when neither `--all` nor `--limit` is supplied.
+   TASK-033 adds `--local-branches-only` to bulk local apply to keep linked worktrees
+   and their checked-out branches.
 
 - **Retained branch and worktree reporting (TASK-014).** Cleanup review and
   dry-run output explain why a branch or worktree was kept, show available PR

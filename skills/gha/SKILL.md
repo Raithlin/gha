@@ -190,7 +190,15 @@ number to set a smaller review scope.
 
 Use `branches cleanup apply --all --local --dry-run --format json` to inspect
 every local branch and preview cleanup for eligible branches and linked
-worktrees. Both commands accept `--before YYYY-MM-DD` to retain branches whose local tip committer date
+worktrees. For a branches-only request, use
+`gha branches cleanup apply --all --local-branches-only --dry-run --format json`
+when the installed build advertises `--local-branches-only` in apply help or
+capabilities. This keeps linked worktrees and their checked-out branches. With
+an older build, review the bulk preview and pass only the eligible branch names
+that have no linked checkout to a named `--local` preview. The bulk
+`--all --local` command includes eligible worktrees.
+
+Review and apply accept `--before YYYY-MM-DD` to retain branches whose local tip committer date
 falls on or after that date in the process timezone. Unreadable tip dates also
 retain the branch when a cutoff is supplied. Historical merged-PR evidence
 continues to work after GitHub automatically deletes origin branches. Optional

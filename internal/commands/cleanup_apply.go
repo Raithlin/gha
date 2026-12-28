@@ -19,6 +19,7 @@ type cleanupApplyOptions struct {
 	path, base, format         string
 	before                     *time.Time
 	local, origin, dryRun, all bool
+	localBranchesOnly          bool
 	force, worktrees           []string
 }
 
@@ -35,10 +36,13 @@ func newCleanupApplyCmd(service *branch.Service) *cobra.Command {
 	options := cleanupApplyOptions{}
 	var before string
 	cmd := &cobra.Command{Use: "apply [branch...]", Short: "Clean up selected or all eligible merged PR branches and linked worktrees", SilenceUsage: true, SilenceErrors: true}
-	cmd.Example = "  gha branches cleanup apply --all --local --before 2026-06-08 --dry-run"
+	cmd.Example = "  gha branches cleanup apply --all --local-branches-only --dry-run\n  gha branches cleanup apply --all --local --before 2026-06-08 --dry-run"
 	cmd.Long = `Name branches explicitly, or use --all to inspect every local branch.
 Select --local, --origin, or both. With --all --local, eligible linked
-worktrees are planned automatically. Unsafe entries are retained with reasons.
+worktrees are planned automatically. Use --all --local-branches-only to delete
+only local refs while keeping linked worktrees and their checked-out branches.
+--local-branches-only cannot be combined with --origin or --worktree.
+Unsafe entries are retained with reasons.
 Fresh merged-PR evidence must match the exact local tip, including squash and
 rebase merges. --worktree explicitly selects a linked checkout to retire first.
 Default/base branches, primary/current checkouts and locked worktrees stay protected.
@@ -100,14 +104,34 @@ Results include completed, retained and failed effects and recovery guidance.`
 	cmd.Flags().BoolVar(&options.origin, "origin", false, "Delete selected origin refs with exact tip leases")
 	cmd.Flags().BoolVar(&options.dryRun, "dry-run", false, "Preview without prompting or writing")
 	cmd.Flags().BoolVar(&options.all, "all", false, "Inspect all local branches and include eligible linked worktrees with --local")
+	cmd.Flags().BoolVar(&options.localBranchesOnly, "local-branches-only", false, "With --all, delete local refs and retain linked worktrees and their checked-out branches")
 	cmd.Flags().StringArrayVar(&options.force, "force", nil, "Named selected branch to force; repeat per override; execution requires branch-name confirmation")
 	cmd.Flags().StringArrayVar(&options.worktrees, "worktree", nil, "Explicit linked checkout to retire before deleting its selected branch; repeat per checkout")
 	return cmd
 }
 
-func prepareCleanupApplication(cmd *cobra.Command, service *branch.Service, names []string, options cleanupApplyOptions) (*cleanupApplication, error) {
+func (options *cleanupApplyOptions) validateTargets() error {
+	if options.localBranchesOnly {
+		if !options.all {
+			return fmt.Errorf("--local-branches-only requires --all")
+		}
+		if options.origin {
+			return fmt.Errorf("cannot combine --local-branches-only with --origin")
+		}
+		if len(options.worktrees) != 0 {
+			return fmt.Errorf("cannot combine --local-branches-only with --worktree")
+		}
+		options.local = true
+	}
 	if !options.local && !options.origin {
-		return nil, fmt.Errorf("select --local and/or --origin")
+		return fmt.Errorf("select --local and/or --origin")
+	}
+	return nil
+}
+
+func prepareCleanupApplication(cmd *cobra.Command, service *branch.Service, names []string, options cleanupApplyOptions) (*cleanupApplication, error) {
+	if err := options.validateTargets(); err != nil {
+		return nil, err
 	}
 	var err error
 	names, err = cleanupBranchSelection(cmd, names, options)
@@ -130,7 +154,7 @@ func prepareCleanupApplication(cmd *cobra.Command, service *branch.Service, name
 	if err != nil {
 		return nil, err
 	}
-	application := &cleanupApplication{options: options, service: service, repository: repository, names: names, plan: &model.CleanupExecution{SchemaVersion: model.CleanupExecutionSchemaVersion, DryRun: options.dryRun, Results: []*model.CleanupBranchResult{}}, inputs: map[string]git.CleanupDeleteOptions{}}
+	application := &cleanupApplication{options: options, service: service, repository: repository, names: names, plan: &model.CleanupExecution{SchemaVersion: model.CleanupExecutionSchemaVersion, DryRun: options.dryRun, LocalBranchesOnly: options.localBranchesOnly, Results: []*model.CleanupBranchResult{}}, inputs: map[string]git.CleanupDeleteOptions{}}
 	application.plan.Selection = "explicit"
 	if options.all {
 		application.plan.Selection = "all"
@@ -193,15 +217,20 @@ func cleanupEntry(inspection *model.BranchCleanup, name string) *model.BranchCle
 	return nil
 }
 
-func cleanupSelectedPaths(cmd *cobra.Command, options cleanupApplyOptions, inspection *model.BranchCleanup) (map[string]bool, error) {
+func cleanupAutomaticPaths(options cleanupApplyOptions, excluded []*model.BranchCleanupCandidate) map[string]bool {
 	paths := map[string]bool{}
-	if options.all && options.local {
-		for _, entry := range inspection.Excluded {
+	if options.all && options.local && !options.localBranchesOnly {
+		for _, entry := range excluded {
 			if entry.WorktreePath != "" && !containsName(options.force, entry.Name) {
 				paths[entry.WorktreePath] = true
 			}
 		}
 	}
+	return paths
+}
+
+func cleanupSelectedPaths(cmd *cobra.Command, options cleanupApplyOptions, inspection *model.BranchCleanup) (map[string]bool, error) {
+	paths := cleanupAutomaticPaths(options, inspection.Excluded)
 	if len(options.worktrees) == 0 {
 		return paths, nil
 	}
@@ -233,6 +262,17 @@ func cleanupSelectedPaths(cmd *cobra.Command, options cleanupApplyOptions, inspe
 	return paths, nil
 }
 
+func (a *cleanupApplication) cleanupOriginPushURL(cmd *cobra.Command) (string, error) {
+	if err := requireOriginWriteTarget(cmd, git.NewRepositoryResolver(""), a.options.path, a.repository.String()); err != nil {
+		return "", err
+	}
+	return git.NewBranchWriter(a.options.path).CleanupPushTarget(cmd.Context())
+}
+
+func (options cleanupApplyOptions) keepsLinkedWorktree(entry *model.BranchCleanupCandidate) bool {
+	return options.localBranchesOnly && entry.WorktreePath != ""
+}
+
 func (a *cleanupApplication) planBranch(cmd *cobra.Command, inspection *model.BranchCleanup, entry *model.BranchCleanupCandidate, paths map[string]bool) (*model.CleanupBranchResult, git.CleanupDeleteOptions) {
 	result, input := a.retainedBranchPlan(inspection, entry, paths)
 	if entry.ExcludedByDate() {
@@ -243,16 +283,17 @@ func (a *cleanupApplication) planBranch(cmd *cobra.Command, inspection *model.Br
 		result.Reason = "default branch unavailable; retry provider inspection"
 		return result, input
 	}
+	if a.options.keepsLinkedWorktree(entry) {
+		result.Reason = "branch is checked out in a linked worktree retained by --local-branches-only"
+		result.WorktreePath = entry.WorktreePath
+		return result, input
+	}
 	if !result.Forced && (entry.MergeEvidence == nil || entry.MergeEvidence.Reason != "merged_pr_head_matches") {
 		result.Reason = entry.Reason
 		return result, input
 	}
 	if a.options.origin {
-		if err := requireOriginWriteTarget(cmd, git.NewRepositoryResolver(""), a.options.path, a.repository.String()); err != nil {
-			result.Reason = err.Error()
-			return result, input
-		}
-		pushURL, err := git.NewBranchWriter(a.options.path).CleanupPushTarget(cmd.Context())
+		pushURL, err := a.cleanupOriginPushURL(cmd)
 		if err != nil {
 			result.Reason = err.Error()
 			return result, input

@@ -217,3 +217,55 @@ func TestCleanupBulkForceNeedsExplicitWorktreeAndConfirmation(t *testing.T) {
 	require.ErrorContains(t, err, "confirmation")
 	require.FileExists(t, filepath.Join(path, "keep.txt"))
 }
+
+func TestCleanupBulkLocalBranchesOnlyKeepsLinkedWorktree(t *testing.T) {
+	root, base := cleanupApplyFixture(t)
+	provider := &bulkCleanupProvider{cleanupApplyProvider: base, records: map[string]*model.PullRequest{"topic": base.pr}}
+	provider.addBranch(t, root, "linked", 8)
+	provider.addBranch(t, root, "unmerged", 9)
+	provider.records["unmerged"].State = "open"
+	linked := filepath.Join(t.TempDir(), "linked")
+	runCommandGit(t, root, "worktree", "add", linked, "linked")
+	before := runCommandGit(t, root, "show-ref")
+	worktrees := runCommandGit(t, root, "worktree", "list", "--porcelain")
+
+	plan, err := runBulkCleanup(t, root, provider, "--all", "--local-branches-only", "--dry-run")
+	require.NoError(t, err)
+	require.True(t, plan.LocalBranchesOnly)
+	require.Equal(t, "planned", bulkResult(t, plan, "topic").Local)
+	retained := bulkResult(t, plan, "linked")
+	require.Equal(t, "retained", retained.Local)
+	require.Equal(t, "not_requested", retained.Worktree)
+	require.Equal(t, linked, retained.WorktreePath)
+	require.Contains(t, retained.Reason, "--local-branches-only")
+	require.Equal(t, "retained", bulkResult(t, plan, "main").Local)
+	require.Equal(t, "retained", bulkResult(t, plan, "unmerged").Local)
+	require.Equal(t, before, runCommandGit(t, root, "show-ref"))
+
+	result, err := runBulkCleanup(t, root, provider, "--all", "--local-branches-only", "--force", "linked")
+	require.NoError(t, err, "a retained worktree branch must not prompt for force confirmation")
+	require.True(t, result.LocalBranchesOnly)
+	require.Equal(t, "completed", bulkResult(t, result, "topic").Local)
+	require.Equal(t, "retained", bulkResult(t, result, "linked").Local)
+	require.Equal(t, "retained", bulkResult(t, result, "unmerged").Local)
+	require.Equal(t, worktrees, runCommandGit(t, root, "worktree", "list", "--porcelain"))
+	require.Equal(t, "linked\n", runCommandGit(t, linked, "branch", "--show-current"))
+}
+
+func TestCleanupBulkLocalBranchesOnlyRejectsConflictingSelection(t *testing.T) {
+	root, provider := cleanupApplyFixture(t)
+	before := runCommandGit(t, root, "show-ref")
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"topic", "--local"}, "--local-branches-only requires --all"},
+		{[]string{"--all", "--origin"}, "cannot combine --local-branches-only with --origin"},
+		{[]string{"--all", "--local", "--worktree", "../linked"}, "cannot combine --local-branches-only with --worktree"},
+	} {
+		cmd := newBranchesCmd(branch.NewService(git.NewBranchLister(root), provider))
+		cmd.SetArgs(append([]string{"cleanup", "apply", "--local-branches-only", "--path", root, "--base", "main"}, tc.args...))
+		require.ErrorContains(t, cmd.Execute(), tc.want)
+	}
+	require.Equal(t, before, runCommandGit(t, root, "show-ref"))
+}

@@ -1,4 +1,4 @@
-<!-- Copy to docs/releases/<tag>.md before publishing the tag. Replace every REPLACE_ME token and remove any unused sections. -->
+<!-- Copy to docs/releases/<tag>.md before publishing the tag. Carry forward applicable upgrade guidance from docs/releases/UNRELEASED.md. Replace every REPLACE_ME token and remove any unused sections. -->
 # REPLACE_ME_TAG
 
 REPLACE_ME_SUMMARY_OF_THE_RELEASE

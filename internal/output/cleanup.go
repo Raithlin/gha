@@ -14,7 +14,11 @@ func CleanupExecution(writer io.Writer, format Format, result *model.CleanupExec
 		return structured(writer, format, result)
 	}
 	if result.Selection != "" {
-		if _, err := fmt.Fprintf(writer, "Cleanup selection: %s (dry run: %t)\n", sanitizeTerminal(result.Selection), result.DryRun); err != nil {
+		selection := sanitizeTerminal(result.Selection)
+		if result.LocalBranchesOnly {
+			selection += " (local branches only)"
+		}
+		if _, err := fmt.Fprintf(writer, "Cleanup selection: %s (dry run: %t)\n", selection, result.DryRun); err != nil {
 			return err
 		}
 	}

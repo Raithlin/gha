@@ -668,6 +668,20 @@ one invocation. Each branch is revalidated immediately before its own writes,
 so deleting one branch does not prevent the remaining branches from completing.
 This command leaves GitHub branches alone unless you also select `--origin`.
 
+Existing `--local` commands and scripts require no changes. If you use
+`--all --local` and want to keep linked worktrees, replace `--local` with
+`--local-branches-only`:
+
+```bash
+gha branches cleanup apply --all --local-branches-only --base master --dry-run --format json
+```
+
+With `--local-branches-only`, GHA reports `local_branches_only: true` and retains any
+branch checked out in a linked worktree. A named `--force` still cannot retire
+a worktree in this mode. The flag implies `--local`, requires `--all`, and
+conflicts with `--origin` and `--worktree`. Review the plan, then omit
+`--dry-run` to execute with the same merge-evidence and revalidation checks.
+
 Use the same cutoff for a bulk or explicitly named apply:
 
 ```bash

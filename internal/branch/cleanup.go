@@ -33,9 +33,25 @@ func (s *Service) Cleanup(ctx context.Context, base string, limit int, repositor
 		return nil, fmt.Errorf("local cleanup inspection is not supported")
 	}
 	result, err := lister.Cleanup(ctx, base, limit)
-	if err != nil || !mergedPRs {
+	if err != nil {
 		return result, err
 	}
+	if mergedPRs {
+		s.inspectCleanup(ctx, result, repository, repositoryError)
+	}
+	for _, entry := range result.Excluded {
+		if entry.CleanupExplanation == nil {
+			entry.CleanupExplanation = &model.CleanupExplanation{}
+		}
+		if history, ok := s.lister.(cleanupHistoryReader); ok && entry.LocalHistory == nil && entry.Local != nil {
+			entry.LocalHistory = history.CleanupHistory(ctx, entry.Local.SHA, "refs/heads/"+result.Base, result.Base)
+		}
+		entry.NextStep = cleanupNextStep(entry)
+	}
+	return result, nil
+}
+
+func (s *Service) inspectCleanup(ctx context.Context, result *model.BranchCleanup, repository model.RepositoryRef, repositoryError error) {
 	result.Rule = "fresh_merged_pr_head_matches"
 	entries := append(append([]*model.BranchCleanupCandidate{}, result.Candidates...), result.Excluded...)
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Name < entries[j].Name })
@@ -44,6 +60,8 @@ func (s *Service) Cleanup(ctx context.Context, base string, limit int, repositor
 	provider, _ := s.provider.(cleanupEvidenceProvider)
 	defaultBranch, repositoryError := cleanupDefaultBranch(ctx, provider, repository, repositoryError)
 	result.DefaultBranch = defaultBranch
+	history, _ := s.lister.(cleanupHistoryReader)
+	var related cleanupRelatedPRs
 	for _, entry := range entries {
 		if entry.ExcludedByDate() {
 			result.Excluded = append(result.Excluded, entry)
@@ -56,6 +74,9 @@ func (s *Service) Cleanup(ctx context.Context, base string, limit int, repositor
 		} else {
 			inspectCleanupPR(ctx, provider, result.Base, defaultBranch, entry, evidence)
 		}
+		if history != nil {
+			explainCleanupPR(ctx, history, provider, result.Base, entry, &related)
+		}
 		s.planCleanupRetirement(ctx, entry, evidence)
 		protected := entry.Reason == "base_branch" || entry.Reason == "current_branch" || entry.Reason == "checked_out_in_worktree"
 		if !protected {
@@ -67,7 +88,6 @@ func (s *Service) Cleanup(ctx context.Context, base string, limit int, repositor
 			result.Excluded = append(result.Excluded, entry)
 		}
 	}
-	return result, nil
 }
 
 func inspectCleanupPR(ctx context.Context, provider cleanupEvidenceProvider, base, defaultBranch string, entry *model.BranchCleanupCandidate, evidence *model.CleanupMergeEvidence) {
@@ -88,7 +108,8 @@ func inspectCleanupPR(ctx context.Context, provider cleanupEvidenceProvider, bas
 		return
 	}
 	if len(prs) != 1 || prs[0] == nil || prs[0].Number < 1 {
-		setCleanupReason(evidence, "ambiguous_pr_history", "multiple or incomplete PR identities; inspect branch reuse and select a PR explicitly before cleanup")
+		setCleanupReason(evidence, "ambiguous_pr_history", "multiple or incomplete PR identities; inspect the listed PR heads and branch reuse")
+		evidence.RelatedPRs = cleanupHistoricalHeads(prs, entry.Local)
 		return
 	}
 	pr, err := provider.GetPullRequest(ctx, repo.Owner, repo.Name, prs[0].Number)
@@ -114,7 +135,7 @@ func classifyCleanupPR(base string, entry *model.BranchCleanupCandidate, evidenc
 	case pr.Base.Ref != base:
 		setCleanupReason(evidence, "pr_base_mismatch", "PR merged into a different base; select that base explicitly")
 	case !cleanupMerged(pr):
-		setCleanupReason(evidence, "pr_not_merged", "PR is open, unmerged or has unavailable merge evidence; retain its branch")
+		explainUnmergedPR(evidence, pr)
 	case entry.Local == nil || len(pr.Head.SHA) != 40 && len(pr.Head.SHA) != 64 || pr.Head.SHA != entry.Local.SHA:
 		setCleanupReason(evidence, "pr_head_mismatch", "local tip differs from the merged PR head; inspect unpublished commits or branch reuse")
 	default:

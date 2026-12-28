@@ -176,3 +176,48 @@ func TestCleanupDateFilterHandlesSkippedMidnightAndMissingObject(t *testing.T) {
 	assert.Equal(t, model.CleanupTipAtOrAfterCutoff, reasons["boundary"])
 	assert.Equal(t, model.CleanupTipDateUnavailable, reasons["missing"])
 }
+
+func TestCleanupStatusFilesPreserveRenameAndBoundOutput(t *testing.T) {
+	input := "R  new name\x00old name\x00?? line\nbreak\x00!! output.bin\x00"
+	files, truncated := cleanupStatusFiles(input)
+	require.False(t, truncated)
+	require.Equal(t, []model.CleanupFile{
+		{Path: "new name", PreviousPath: "old name", Kind: "tracked", Status: "R "},
+		{Path: "line\nbreak", Kind: "untracked", Status: "??"},
+		{Path: "output.bin", Kind: "ignored", Status: "!!"},
+	}, files)
+	files, truncated = cleanupStatusFiles(strings.Repeat("?? item\x00", cleanupReportLimit+1))
+	require.True(t, truncated)
+	require.Len(t, files, cleanupReportLimit)
+}
+
+func TestCleanupHistoryUsesOnlyAvailableLocalCommits(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	runGit(t, dir, "init", "-b", "main")
+	runGit(t, dir, "config", "user.name", "Cleanup Test")
+	runGit(t, dir, "config", "user.email", "cleanup@example.com")
+	runGit(t, dir, "commit", "--allow-empty", "-m", "base")
+	base := strings.TrimSpace(runGit(t, dir, "rev-parse", "HEAD"))
+	lister := NewBranchLister(dir)
+	require.Equal(t, "same_tip", lister.CleanupHistory(ctx, base, "refs/heads/main", "main").State)
+	require.Equal(t, "unavailable", lister.CleanupHistory(ctx, base, strings.Repeat("f", 40), "PR #7").State)
+	require.Equal(t, "unavailable", lister.CleanupHistory(ctx, strings.Repeat("f", 40), base, "main").State)
+	for range cleanupReportLimit + 1 {
+		runGit(t, dir, "commit", "--allow-empty", "-m", "topic")
+	}
+	head := strings.TrimSpace(runGit(t, dir, "rev-parse", "HEAD"))
+	require.Equal(t, "contained", lister.CleanupHistory(ctx, base, head, "PR #7").State)
+	history := lister.CleanupHistory(ctx, head, base, "main")
+	require.Equal(t, "commits_outside_comparison", history.State)
+	require.Equal(t, base, history.ComparisonSHA)
+	require.Len(t, history.Commits, cleanupReportLimit)
+	require.Equal(t, head, history.Commits[0])
+	require.True(t, history.Truncated)
+
+	shallow := filepath.Join(t.TempDir(), "shallow")
+	runGit(t, dir, "clone", "--depth=2", "file://"+dir, shallow)
+	previous := strings.TrimSpace(runGit(t, shallow, "rev-parse", "HEAD^"))
+	require.Equal(t, "unavailable", NewBranchLister(shallow).CleanupHistory(ctx, head, previous, "shallow comparison").State)
+	require.Equal(t, "unavailable", cleanupWorktreeContent(ctx, filepath.Join(dir, "missing")).State)
+}

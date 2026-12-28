@@ -186,3 +186,117 @@ func TestCleanupEvidenceCannotReuseAnOldAssessment(t *testing.T) {
 	require.Equal(t, "pr_not_merged", second.Excluded[0].Reason)
 	require.Equal(t, 2, p.calls)
 }
+
+type cleanupHistoryLister struct {
+	*cleanupLister
+	history model.CleanupHistory
+}
+
+func (l *cleanupHistoryLister) CleanupHistory(context.Context, string, string, string) *model.CleanupHistory {
+	return &l.history
+}
+
+func TestCleanupExplainsDifferentPRHeadWithLocalEvidence(t *testing.T) {
+	for _, tc := range []struct{ state, message string }{
+		{"contained", "older and contained"},
+		{"commits_outside_comparison", "commits absent"},
+		{"unavailable", "could not verify"},
+	} {
+		t.Run(tc.state, func(t *testing.T) {
+			l, p, repo := cleanupFixture()
+			l.result.Excluded[0].Local.SHA = strings.Repeat("b", 40)
+			lister := &cleanupHistoryLister{cleanupLister: l, history: model.CleanupHistory{State: tc.state}}
+			result, err := NewService(lister, p).Cleanup(context.Background(), "main", 30, repo, nil, true)
+			require.NoError(t, err)
+			require.Empty(t, result.Candidates)
+			require.Len(t, result.Excluded, 1)
+			entry := result.Excluded[0]
+			require.Equal(t, "pr_head_mismatch", entry.Reason)
+			require.Equal(t, tc.state, entry.PRHistory.State)
+			require.Contains(t, entry.MergeEvidence.Message, tc.message)
+			require.NotEmpty(t, entry.NextStep)
+		})
+	}
+}
+
+type cleanupRelatedProvider struct {
+	*cleanupProvider
+	alternate *model.PullRequest
+	detailErr error
+	searchErr error
+	searches  int
+	details   int
+}
+
+func (p *cleanupRelatedProvider) ListPullRequests(ctx context.Context, owner, repo string, opts interfaces.ListPRsOptions) ([]*model.PullRequest, error) {
+	if opts.Head != "" {
+		return p.cleanupProvider.ListPullRequests(ctx, owner, repo, opts)
+	}
+	p.searches++
+	if opts.PerPage != 20 || opts.Page != 1 || opts.State != "closed" || opts.Base != "main" {
+		return nil, errors.New("unexpected alternate-head lookup")
+	}
+	return []*model.PullRequest{nil, p.alternate}, p.searchErr
+}
+
+func (p *cleanupRelatedProvider) GetPullRequest(ctx context.Context, owner, repo string, number int) (*model.PullRequest, error) {
+	if number == p.alternate.Number {
+		p.details++
+		return p.alternate, p.detailErr
+	}
+	return p.cleanupProvider.GetPullRequest(ctx, owner, repo, number)
+}
+
+func TestCleanupAlternateHeadsAreAdvisoryAndBounded(t *testing.T) {
+	for _, tc := range []struct {
+		name, search     string
+		related, details int
+	}{
+		{"matched", "recent_closed_prs", 1, 1},
+		{"unmerged", "recent_closed_prs", 0, 1},
+		{"detail failure", "unavailable", 0, 1},
+		{"search failure", "unavailable", 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l, base, repo := cleanupFixture()
+			entry := l.result.Excluded[0]
+			second := *entry
+			second.Name = "other"
+			l.result.Excluded = append(l.result.Excluded, &second)
+			alternate := *base.pr
+			alternate.Number, alternate.Head.Ref = 8, "historical"
+			base.prs = nil
+			p := &cleanupRelatedProvider{cleanupProvider: base, alternate: &alternate}
+			switch tc.name {
+			case "unmerged":
+				alternate.MergedAt = ""
+			case "detail failure":
+				p.detailErr = errors.New("unavailable")
+			case "search failure":
+				p.searchErr = errors.New("unavailable")
+			}
+			baseProvider := &reportNoNamedPRProvider{cleanupRelatedProvider: p}
+			lister := &cleanupHistoryLister{cleanupLister: l, history: model.CleanupHistory{State: "same_tip"}}
+			result, err := NewService(lister, baseProvider).Cleanup(context.Background(), "main", 30, repo, nil, true)
+			require.NoError(t, err)
+			require.Empty(t, result.Candidates)
+			require.Len(t, result.Excluded, 2)
+			for _, retained := range result.Excluded {
+				require.Equal(t, "no_associated_pr", retained.Reason)
+				require.Equal(t, tc.search, retained.MergeEvidence.RelatedPRSearch)
+				require.Len(t, retained.MergeEvidence.RelatedPRs, tc.related)
+			}
+			require.Equal(t, 1, p.searches)
+			require.Equal(t, tc.details, p.details)
+		})
+	}
+}
+
+type reportNoNamedPRProvider struct{ *cleanupRelatedProvider }
+
+func (p *reportNoNamedPRProvider) ListPullRequests(ctx context.Context, owner, repo string, opts interfaces.ListPRsOptions) ([]*model.PullRequest, error) {
+	if opts.Head != "" {
+		return nil, nil
+	}
+	return p.cleanupRelatedProvider.ListPullRequests(ctx, owner, repo, opts)
+}

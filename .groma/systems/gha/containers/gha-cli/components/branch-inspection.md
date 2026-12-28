@@ -10,12 +10,14 @@ groma:
       file: internal/git/branches.go
     - scanner: go
       file: internal/git/cleanup.go
+    - scanner: go
+      file: internal/git/cleanup_report.go
   group: Branches and checkouts
   technology: Git subprocesses
 description: Reads bounded local branch and cached-origin state.
 ---
 
-BranchLister reads refs, upstream divergence, current checkout and sanitized origin metadata using Git. It checks exact configured upstream refs before comparison, reporting upstream_gone with unavailable counts when a ref is absent locally. Origin remote-tracking data remains cached until an explicit refresh fetches and prunes origin; refresh dry-run does not contact origin. Local cleanup classifies branches by reachability from a selected local base. An optional cutoff compares the exact tip commit’s committer timestamp against the requested calendar date in the local timezone. Missing date evidence excludes the branch. When the branch service has verified merged-PR evidence, the adapter can preview linked-worktree retirement through existing PRWorktree safety checks. Both cleanup paths remain read-only.
+BranchLister reads refs, upstream divergence, current checkout and sanitized origin metadata using Git. Missing configured upstreams report upstream_gone with unavailable counts. Origin remote-tracking data is cached until an explicit refresh fetches and prunes origin. Local cleanup classifies branches by reachability and can exclude tips by an exclusive local calendar date. Read-only reporting compares local commits to the base or exact PR head without fetching missing objects, and reads bounded tracked, untracked and ignored worktree status entries. Given verified merged-PR evidence, the adapter previews linked-worktree retirement through the existing PRWorktree safety checks.
 
 ## Relationships
 

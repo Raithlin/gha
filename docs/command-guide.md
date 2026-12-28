@@ -615,6 +615,21 @@ This excerpt omits the full PR and local branch objects. Evidence describes
 this inspection only; it does not authorise a later deletion. Repeat inspection
 after local or provider state changes. The lookup reads one repository, at most
 two PR identities per branch, and one PR detail for an unambiguous identity.
+When a branch has no associated PR, the report checks up to 20 recent closed
+PRs for the selected base and verifies matching tips under other branch names.
+The shared lookup is bounded to one page per inspection. A missed match on
+that page says nothing about older PRs.
+
+The report gives a `next_step` for retained branches. `local_history` compares
+the tip with the local base and `pr_history` compares differing tips with the
+merged PR head when those commits are available locally. A contained tip is
+older than that comparison commit. Commits outside the comparison may exist
+elsewhere, including on a different branch or in a squash merge. Shallow or
+missing history is reported as unavailable. The report lists up to 20 commits
+per comparison and marks truncation. `merge_evidence.related_prs` identifies
+reused names and alternate-name matches. These observations explain why a
+branch was kept under the existing exact-head rule.
+
 `--all` reviews every local branch. With smaller reviews, `truncated` reports
 omitted branches. Local base selection still uses local Git refs and cached `origin/HEAD`; this command
 does not fetch or refresh them.
@@ -623,7 +638,9 @@ Checked-out branches remain excluded with their worktree path. When their PR
 head matches, `worktree_retirement` previews the existing PR-retirement checks:
 `decision: remove` means the linked checkout passed, while `decision: keep`
 includes reasons such as dirty, untracked, ignored, locked or unpublished work.
-Primary and current checkouts remain protected. This preview never removes a
+`worktree_status` shows up to 20 tracked, untracked and ignored status entries,
+including paths and rename sources when available. It marks truncated lists
+and unavailable status explicitly. Primary and current checkouts remain protected. This preview never removes a
 worktree or branch. Use the explicit execution workflow below to apply cleanup.
 
 `branches cleanup --format json` returns `BranchCleanup` v1 with additive,
@@ -712,7 +729,10 @@ gha branches cleanup apply feature/reviews --base main --local \
   --worktree ../gha-reviews --force feature/reviews --dry-run --format json
 ```
 
-The preview reports `forced: true` for that name. Repeat `--force <branch>` for
+The preview reports `forced: true` for that name and shows the selected tips
+and worktree path. Use the commit comparisons and worktree status to inspect
+what could be discarded. An origin comparison is available when its exact
+tip exists in local Git history. Repeat `--force <branch>` for
 each intended override. An unnamed or different branch never inherits force.
 Force retains default/base and protected origin branches, primary/current
 checkouts, locked worktrees and in-progress Git operations. It does not bypass

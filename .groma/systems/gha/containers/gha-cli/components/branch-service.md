@@ -10,12 +10,14 @@ groma:
       file: internal/branch/service.go
     - scanner: go
       file: internal/branch/cleanup.go
+    - scanner: go
+      file: internal/branch/cleanup_report.go
   group: Branches and checkouts
   technology: Go interfaces
 description: Combines local branch facts with optional code-host safety signals.
 ---
 
-Coordinates local branch inventory and optional code-host safety signals through interfaces. Inventory stays local unless origin refresh is explicitly selected. Show preserves local facts when provider signals fail. Cleanup preserves offline reachability inspection or requires fresh merged-PR evidence bound to the checkout repository, integration base and exact local tip. When the Git adapter excludes a branch by date, the service preserves that exclusion and skips PR and linked-worktree evidence for it. Multiple PR identities, unavailable evidence and post-merge commits retain branches. Linked worktrees remain excluded; matching PR heads can include a read-only retirement assessment from the Git adapter. Commands own branch writes; this service never executes cleanup mutations.
+Coordinates local branch inventory and optional code-host safety signals through interfaces. Inventory stays local unless origin refresh is selected, and inspection preserves local facts when provider signals fail. Cleanup uses local reachability or fresh merged-PR evidence bound to the checkout repository, integration base and exact local tip. Retained branch reports explain compared histories, ambiguous PR identities, alternate heads and the next action. Alternate-head discovery uses bounded provider reads and cannot make a branch eligible for cleanup. The service preserves date exclusions and obtains read-only worktree retirement assessments for matching PR heads. Commands own branch writes.
 
 ## Relationships
 

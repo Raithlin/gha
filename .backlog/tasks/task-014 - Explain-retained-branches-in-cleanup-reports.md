@@ -1,16 +1,16 @@
 ---
 id: TASK-014
 title: Explain retained branches in cleanup reports
-status: In Progress
+status: Done
 assignee:
   - Codex
 created_date: '2026-10-25T13:55:00Z'
-updated_date: '2026-12-28T16:20:09Z'
+updated_date: '2026-12-28T16:39:01Z'
 field_updated_at:
-  status: '2026-12-28T16:12:00.304Z'
+  status: '2026-12-28T16:39:01.441Z'
   assignee: '2026-12-28T16:12:00.305Z'
   labels: '2026-12-28T15:01:24.773Z'
-  content: '2026-12-28T16:20:09.074Z'
+  content: '2026-12-28T16:39:01.441Z'
 labels:
   - roadmap
   - next
@@ -19,6 +19,7 @@ references:
   - docs/roadmap.md
   - internal/branch/cleanup.go
   - internal/commands/cleanup_apply.go
+  - https://github.com/Raithlin/gha/pull/53
 modified_files:
   - internal/commands/cleanup_evidence_test.go
   - pkg/model/cleanup.go
@@ -36,6 +37,7 @@ modified_files:
   - internal/git/cleanup_test.go
   - internal/branch/cleanup_test.go
   - internal/output/cleanup_test.go
+  - docs/roadmap.md
 priority: high
 type: enhancement
 ordinal: 42000
@@ -45,6 +47,10 @@ workflow_history:
     status: In Progress
   - at: '2026-12-28T16:20:09Z'
     checked: {ac: [1, 2, 3, 4], dod: [1]}
+  - at: '2026-12-28T16:39:01Z'
+    from: In Progress
+    status: Done
+    checked: {dod: [2]}
 ---
 
 ## Description
@@ -64,7 +70,7 @@ Make it possible to see why a branch or linked worktree was retained and what to
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [x] #1 Roadmap is mapped and current
-- [ ] #2 CI passes, test coverage is 95%+
+- [x] #2 CI passes, test coverage is 95%+
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -80,3 +86,9 @@ User requirement from real bulk cleanup (2026-10-29): the dashboard must explain
 
 Implemented on feature/retained-cleanup-reporting from updated master 5f45f34. Review and apply dry-run show additive local and PR history, actionable guidance and bounded worktree paths. Alternate and ambiguous PR evidence remains advisory. make check passed lint and the race suite at 95.1% coverage. A rebuilt CLI was checked in terminal and JSON on a disposable linked checkout. Pinned Groma architecture-check passed on a temporary committed snapshot. Hosted CI is pending publication.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Cleanup review and apply previews explain retained branches and worktrees in terminal and JSON output, including bounded Git and PR comparisons, worktree contents and next actions. Existing deletion and confirmation safeguards still apply. Build and Test passed on implementation head 1eab20d0a57a37cbcde67457962237a621f1263f (https://github.com/Raithlin/gha/actions/runs/52338652493/job/161875936829). PR #53 includes a captioned video walkthrough.
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -138,6 +138,7 @@ Run `gha <command> --help` for command options.
 | Review all local branches for cleanup before a date | `gha branches cleanup --all --before 2026-06-08` |
 | Recognise merged PR branches after squash or rebase | `gha branches cleanup --merged-prs` |
 | Preview cleanup across all eligible local branches and worktrees before a date | `gha branches cleanup apply --all --local --before 2026-06-08 --dry-run` |
+| Preview bulk local branch cleanup while keeping linked worktrees | `gha branches cleanup apply --all --local-branches-only --dry-run` |
 | List local worktrees | `gha worktrees` |
 | Analyze repository history, storage, and large files | `gha analyze` |
 | List recent published releases | `gha releases --limit 10` |

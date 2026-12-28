@@ -20,10 +20,11 @@ type CleanupMergeEvidence struct {
 // CleanupExecution records only explicitly selected branch effects. Retained
 // branches are safe non-actions; failed effects require recovery before retry.
 type CleanupExecution struct {
-	SchemaVersion string                 `json:"schema_version" yaml:"schema_version"`
-	Selection     string                 `json:"selection,omitempty" yaml:"selection,omitempty"`
-	DryRun        bool                   `json:"dry_run" yaml:"dry_run"`
-	Results       []*CleanupBranchResult `json:"results" yaml:"results"`
+	LocalBranchesOnly bool                   `json:"local_branches_only,omitempty" yaml:"local_branches_only,omitempty"`
+	SchemaVersion     string                 `json:"schema_version" yaml:"schema_version"`
+	Selection         string                 `json:"selection,omitempty" yaml:"selection,omitempty"`
+	DryRun            bool                   `json:"dry_run" yaml:"dry_run"`
+	Results           []*CleanupBranchResult `json:"results" yaml:"results"`
 }
 
 // CleanupBranchResult records the immutable tips and observed cleanup effects.

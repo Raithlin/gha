@@ -4,13 +4,16 @@ title: Evaluate product analytics after workflow-efficiency evidence
 status: To Do
 assignee: []
 created_date: '2026-10-25T13:55:00Z'
+updated_date: '2026-12-28T15:01:40Z'
+field_updated_at:
+  content: '2026-12-28T15:01:40.895Z'
 labels:
   - roadmap
   - deferred
 dependencies: []
 references:
   - docs/roadmap.md
-  - DESIGN.md
+  - docs/design.md
 priority: low
 type: spike
 ordinal: 63000
@@ -19,7 +22,7 @@ ordinal: 63000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Deferred later-phase proposal: product analytics. Reproducible paired workflow evaluation should inform whether analytics addresses a real product question before introducing collection or operational burden.
+Reopen only when a specific product question remains unanswered by the paired workflow evaluations or other lower-burden evidence. Assess value, privacy, collection scope and operational cost before proposing implementation.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

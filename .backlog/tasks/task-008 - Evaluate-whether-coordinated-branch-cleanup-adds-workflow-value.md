@@ -5,11 +5,7 @@ status: Done
 assignee:
   - codex
 created_date: '2026-10-25T13:54:00Z'
-<<<<<<< HEAD
 updated_date: '2026-11-12T22:29:00Z'
-=======
-updated_date: '2026-10-29T17:11:00Z'
->>>>>>> d39d8fa (Update Tasks)
 labels:
   - roadmap
   - next

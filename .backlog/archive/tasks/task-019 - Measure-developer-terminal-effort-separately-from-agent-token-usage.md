@@ -4,7 +4,9 @@ title: Measure developer terminal effort separately from agent token usage
 status: To Do
 assignee: []
 created_date: '2026-10-25T13:55:00Z'
-updated_date: '2026-11-16T13:29:00Z'
+updated_date: '2026-12-28T15:01:40Z'
+field_updated_at:
+  content: '2026-12-28T15:01:40.339Z'
 labels:
   - roadmap
   - evidence
@@ -18,6 +20,7 @@ priority: low
 type: task
 ordinal: 60000
 ---
+
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
@@ -37,3 +40,9 @@ Roadmap evidence next step. Agent token usage does not measure human keystrokes 
 - [ ] #1 Roadmap is mapped and current
 - [ ] #2 CI passes, test coverage is 95%+
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Scope consolidated into TASK-018, which retains distinct developer effort measures and agent token measures.
+<!-- SECTION:NOTES:END -->

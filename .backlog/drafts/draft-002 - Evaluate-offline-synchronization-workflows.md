@@ -1,5 +1,5 @@
 ---
-id: TASK-016
+id: DRAFT-002
 title: Evaluate offline synchronization workflows
 status: To Do
 assignee: []
@@ -14,6 +14,10 @@ references:
 priority: low
 type: spike
 ordinal: 66000
+workflow_history:
+  - at: '2026-12-28T15:01:41Z'
+    from: To Do
+    status: Draft
 ---
 
 ## Description

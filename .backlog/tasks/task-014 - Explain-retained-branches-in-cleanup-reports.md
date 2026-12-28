@@ -1,33 +1,38 @@
 ---
 id: TASK-014
-title: Evaluate a workflow-focused TUI dashboard
+title: Explain retained branches in cleanup reports
 status: To Do
 assignee: []
 created_date: '2026-10-25T13:55:00Z'
-updated_date: '2026-10-29T14:47:00Z'
+updated_date: '2026-12-28T15:01:39Z'
+field_updated_at:
+  labels: '2026-12-28T15:01:24.773Z'
+  content: '2026-12-28T15:01:39.988Z'
 labels:
   - roadmap
-  - deferred
+  - next
 dependencies: []
 references:
   - docs/roadmap.md
-  - DESIGN.md
-priority: low
-type: spike
-ordinal: 64000
+  - internal/branch/cleanup.go
+  - internal/commands/cleanup_apply.go
+priority: high
+type: enhancement
+ordinal: 42000
 ---
 
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Deferred later-phase proposal: a TUI dashboard. The current capability inventory explicitly marks dashboard unavailable; the agent-install TUI is a separate Next item.
+Make it possible to see why a branch or linked worktree was retained and what to inspect next from the cleanup report. Apply the evidence from the bulk cleanup exercise to the CLI.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Identify concrete developer decisions or workflows a dashboard improves beyond current terminal commands.
-- [ ] #2 Assess navigation, data freshness/uncertainty, bounded queries, and maintenance cost without weakening JSON-first command contracts.
-- [ ] #3 Record a Command Value Test decision and scope follow-on work only if evidence supports proceeding.
+- [ ] #1 Report the reason a branch or worktree was retained, the supporting evidence and its freshness or availability, and an actionable next step in readable text and JSON.
+- [ ] #2 Distinguish an older tip contained in a merged PR, identical heads under different branch names, reused names with multiple historical PRs, known unmerged or local-only commits, and missing or ambiguous evidence.
+- [ ] #3 Explain tracked, untracked and ignored worktree content that blocks removal. An explicit force preview identifies the branches, paths, commits and files at risk where evidence is available.
+- [ ] #4 Cover the cases in regression tests for cleanup review and dry-run reporting while preserving existing deletion eligibility and confirmation safeguards.
 <!-- AC:END -->
 
 ## Definition of Done

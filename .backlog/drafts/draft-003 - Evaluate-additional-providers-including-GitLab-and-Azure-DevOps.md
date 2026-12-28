@@ -1,5 +1,5 @@
 ---
-id: TASK-017
+id: DRAFT-003
 title: Evaluate additional providers including GitLab and Azure DevOps
 status: To Do
 assignee: []
@@ -14,6 +14,10 @@ references:
 priority: low
 type: spike
 ordinal: 67000
+workflow_history:
+  - at: '2026-12-28T15:01:41Z'
+    from: To Do
+    status: Draft
 ---
 
 ## Description

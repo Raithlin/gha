@@ -50,7 +50,10 @@ func (l *BranchLister) Cleanup(ctx context.Context, base string, limit int) (*mo
 		Excluded:      make([]*model.BranchCleanupCandidate, 0),
 	}
 	for _, branch := range local.branches {
-		candidate := &model.BranchCleanupCandidate{Name: branch.Name, Local: branch}
+		candidate := &model.BranchCleanupCandidate{Name: branch.Name, Local: branch, CleanupExplanation: &model.CleanupExplanation{}}
+		if path := worktreePaths[branch.Name]; path != "" {
+			candidate.WorktreeStatus = cleanupWorktreeContent(ctx, path)
+		}
 		switch {
 		case branch.Name == resolvedBase:
 			candidate.Reason = "base_branch"

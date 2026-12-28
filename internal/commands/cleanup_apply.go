@@ -271,13 +271,19 @@ func (a *cleanupApplication) planBranch(cmd *cobra.Command, inspection *model.Br
 		}
 	}
 	plan.Evidence = entry.MergeEvidence
+	plan.CleanupExplanation = result.CleanupExplanation
 	if a.options.origin {
 		input.ExpectedOriginSHA = &plan.OriginSHA
 	}
 	if result.Forced {
 		plan.Reason = "branch-specific forced cleanup; confirmation required before writes"
+		plan.NextStep = "Review the selected targets, commit comparisons and worktree content before confirming."
+		if plan.Origin == "planned" {
+			plan.OriginHistory = git.NewBranchLister(a.options.path).CleanupHistory(cmd.Context(), plan.OriginSHA, "refs/heads/"+inspection.Base, inspection.Base)
+		}
 	} else {
 		plan.Reason = "fresh merged PR matches the exact inspected local tip"
+		plan.NextStep = ""
 	}
 	return plan, input
 }
@@ -344,6 +350,8 @@ func (a *cleanupApplication) execute(cmd *cobra.Command) error {
 		result, writeErr := git.NewBranchWriter(a.options.path).CleanupDelete(cmd.Context(), input)
 		if result != nil {
 			result.Evidence = current.Evidence
+			result.CleanupExplanation = current.CleanupExplanation
+			result.NextStep = ""
 			a.plan.Results[index] = result
 		}
 		if writeErr != nil {
@@ -389,7 +397,10 @@ func (a *cleanupApplication) verifyOriginPolicy(cmd *cobra.Command, name string)
 }
 
 func (a *cleanupApplication) retainedBranchPlan(inspection *model.BranchCleanup, entry *model.BranchCleanupCandidate, paths map[string]bool) (*model.CleanupBranchResult, git.CleanupDeleteOptions) {
-	result := &model.CleanupBranchResult{Name: entry.Name, SHA: entry.Local.SHA, Forced: containsName(a.options.force, entry.Name), State: "retained", Local: "not_requested", Origin: "not_requested", Worktree: "not_requested", Evidence: entry.MergeEvidence}
+	result := &model.CleanupBranchResult{Name: entry.Name, SHA: entry.Local.SHA, Forced: containsName(a.options.force, entry.Name), State: "retained", Local: "not_requested", Origin: "not_requested", Worktree: "not_requested", Evidence: entry.MergeEvidence, CleanupExplanation: &model.CleanupExplanation{}}
+	if entry.CleanupExplanation != nil {
+		*result.CleanupExplanation = *entry.CleanupExplanation
+	}
 	if a.options.local {
 		result.Local = "retained"
 	}

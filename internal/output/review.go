@@ -551,14 +551,8 @@ func writeCleanupCandidates(writer io.Writer, styles styles, heading string, can
 		if _, err := fmt.Fprintf(writer, "  %s (%s)\n", sanitizeTerminal(candidate.Name), reason); err != nil {
 			return err
 		}
-		if evidence := candidate.MergeEvidence; evidence != nil {
-			identity := evidence.Repository.String()
-			if evidence.PullRequest != nil {
-				identity += fmt.Sprintf("#%d", evidence.PullRequest.Number)
-			}
-			if _, err := fmt.Fprintf(writer, "    PR evidence: %s, %s, %s\n    %s\n", sanitizeTerminal(identity), sanitizeTerminal(evidence.State), sanitizeTerminal(evidence.Reason), sanitizeTerminal(evidence.Message)); err != nil {
-				return err
-			}
+		if err := writeCleanupEvidence(writer, candidate.MergeEvidence, candidate.CleanupExplanation); err != nil {
+			return err
 		}
 		if retirement := candidate.WorktreeRetirement; retirement != nil {
 			if _, err := fmt.Fprintf(writer, "    Worktree retirement preview: %s\n", sanitizeTerminal(retirement.Decision)); err != nil {

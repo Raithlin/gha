@@ -146,13 +146,11 @@ latest observation on timeout or cancellation. See the
    and apply. CLI help documents both `--all` and the date cutoff. Read-only
    review defaults to 30 branches when neither `--all` nor `--limit` is supplied.
 
-## Next
-
-- **Explain retained branches in cleanup reports (TASK-014).** Show why each
-  branch or worktree was retained, the evidence and its freshness, and the
-  next action in terminal and JSON output. Cover ambiguous or reused PR refs,
-  older or alternate local tips, local-only commits, and worktree content
-  that blocks cleanup. Preserve existing deletion and confirmation safeguards.
+- **Retained branch and worktree reporting (TASK-014).** Cleanup review and
+  dry-run output explain why a branch or worktree was kept, show available PR
+  and Git evidence, and suggest the next action in terminal and JSON output.
+  Force previews identify selected tips, paths and available risk evidence.
+  See the [cleanup command guide](command-guide.md#branch-cleanup-candidates).
 
 ## Deferred
 

@@ -7,10 +7,8 @@ clearer. See the [Command Value Test](design.md#command-value-test).
 Use `gha capabilities --format json` for the exact command inventory; this
 roadmap groups shipped workflows and tracks product gaps.
 
-Last checked against the local implementation on **27 October 2026**. Delivered
-means implemented in this checkout; it does not establish availability in an
-older installed binary or a published release. The source and test links below
-record the basis for each status.
+Delivered means implemented in this checkout. Check the release notes and the
+installed capability inventory for availability in a particular build.
 
 When GHA automates an explicitly requested outcome, it must inspect the
 relevant state, show planned local and remote effects, respect dry-run and
@@ -18,7 +16,7 @@ preflight safety boundaries, and report what actually happened.
 
 ## Delivered
 
-- **Repository creation (TASK-009):** preview the checkout, GitHub target, and
+- **Repository creation (TASK-009, original priority 7):** preview the checkout, GitHub target, and
   branch mapping before creating an empty repository. Explicit confirmation
   adds HTTPS origin, publishes the selected commit, sets local upstream and
   GitHub default, and optionally renames the local branch. Per-step outcomes
@@ -121,15 +119,6 @@ attempt, and hosted release state. Optional bounded waiting preserves the
 latest observation on timeout or cancellation. See the
 [command guide](command-guide.md#follow-release-publication).
 
-## Next
-
-Priorities are ordered by expected user value and prerequisite:
-
-The 27 October release exercise adds the following work before the remaining
-audit priorities. The exercise published Plasma Shortcut Explorer v0.1.4 after
-a failed v0.1.3 package build; GHA correctly distinguished tag publication from
-an unverified release workflow.
-
 - **Release asset verification (TASK-011.02):** `gha release assets` provides a
   bounded inventory with completeness, draft/prerelease state, and provider
   digests. `gha release verify` checks downloaded bytes against supported
@@ -138,62 +127,44 @@ an unverified release workflow.
   explicitly and refuses unsafe or existing destinations. See the
   [command guide](command-guide.md#inspect-and-verify-release-assets).
 
-TASK-011 records the proceed decision: these workflows close an observed
-release-completion gap beyond raw provider display. Release status and asset
-verification are available in this checkout. The prerequisite diagnostics are
-implemented above.
-Original audit priority numbers below are retained for existing task references.
-
-| Priority | Current implementation evidence | Remaining gap |
-| --- | --- | --- |
-| 4. Package managers | [Homebrew tap](https://github.com/Raithlin/homebrew-tap) installs published macOS binaries; [GoReleaser](../.goreleaser.yaml) defines native Linux packages and checksums; [skill compatibility](../internal/commands/skill_compatibility.go) is enforced. | TASK-006 delivers maintained distribution with native install/upgrade CI and verified tap credentials. Linux packages first ship in a release containing this configuration. See [distribution](package-distribution.md) for the Linux decision and release requirements. |
-| 6. Coordinated cleanup — High priority | [Cleanup inspection](../internal/branch/cleanup.go) offers offline reachability or fresh exact merged-PR head evidence and linked-worktree retirement previews; [branch delete](../internal/commands/branch.go) owns individual writes. | TASK-008 implements selected worktree retirement and local/origin deletion with revalidation, per-target recovery and confirmed branch-specific force; bulk selection and already-deleted origin handling shipped in [PR #38](https://github.com/Raithlin/gha/pull/38). TASK-008.01 adds a shared date cutoff for review and apply. |
-| 7. Repository creation | The [command tree](../internal/commands/root.go) and [inventory](../internal/commands/capabilities.go) have no `repo create` command. | Coordinate repository creation, remote setup, and optional branch publication with per-step recovery. |
-
-4. **Package-manager distribution (TASK-006, implemented).** The Homebrew tap starts with
+- **Package-manager distribution (TASK-006, original priority 4).** The Homebrew tap starts with
    v0.3.0-alpha; release configuration generates the cask plus Debian, Fedora,
-   and Arch packages. Native packages will first ship in a release containing
-   that configuration. Package managers own executable upgrades; guidance
+   and Arch packages. Package managers own executable upgrades; guidance
    refresh retains capability checks and modified-skill preservation. Hosted
    Linux repositories and AUR submission are deferred. Native installation,
    upgrade, guidance-preservation, and tap credential checks are covered by CI.
    Package installation checks gate release publication and run on PRs labelled
    `ci:packages` or manual request, with superseded runs cancelled (TASK-032).
-6. **Safely clean up merged PR branches and leftover worktrees (TASK-008,
-   High priority).** The current reachability-based listing can miss branches
-   whose PRs were squash-merged or rebased. Combine verified merged-PR evidence
-   with local commit and worktree state so those branches can be cleaned up
-   without requiring a force override. Identify linked worktrees that block
-   deletion, such as `/tmp/gha-task-006-worktree`, and allow explicitly selected,
-   eligible leftovers to be retired before their branches are deleted. Preserve
-   post-merge commits, unpublished work, dirty or locked worktrees, and primary
-   or current checkouts. Keep inspection read-only and bounded, expose evidence
-   and uncertainty in JSON and readable output, and provide a complete dry-run
-   preview with per-target results and partial-failure recovery. Inspection uses
-   `branches cleanup --merged-prs`; `branches cleanup apply --all --local` cleans
-   eligible local branches and linked worktrees in one operation. Explicit
-   branch names remain available, and `--origin` optionally selects GitHub refs.
-   Historical merged PRs remain usable after GitHub deletes origin branches.
-   `branches cleanup apply <branch...>` also executes
-   explicit local/origin targets and selected linked-worktree retirement. A named
-   `--force <branch>` may discard commits and checkout files only after explicit
-   branch-name confirmation; the override never extends to other branches.
+- **Coordinated cleanup (TASK-008, original priority 6).** Inspection uses
+   local reachability or fresh merged-PR evidence. Bulk cleanup plans eligible
+   local branch and worktree removal, handles already-deleted origin refs and
+   reports per-target effects and recovery. Explicit origin deletion and
+   branch-specific confirmed force are available for selected targets.
    TASK-008.01 adds `--before YYYY-MM-DD` for review and apply. The filter uses
    the local tip's committer timestamp and an exclusive local calendar date.
    TASK-008.02 removes the cleanup branch cap and supports `--all` in review
    and apply. CLI help documents both `--all` and the date cutoff. Read-only
    review defaults to 30 branches when neither `--all` nor `--limit` is supplied.
 
+## Next
+
+- **Explain retained branches in cleanup reports (TASK-014).** Show why each
+  branch or worktree was retained, the evidence and its freshness, and the
+  next action in terminal and JSON output. Cover ambiguous or reused PR refs,
+  older or alternate local tips, local-only commits, and worktree content
+  that blocks cleanup. Preserve existing deletion and confirmation safeguards.
+
 ## Deferred
 
-Each proposal must pass the Command Value Test before entering the delivery
-sequence.
-
-- **Raw release display:** keep `gh release view` for simple provider inspection.
-  The status/wait and asset-verification workflows above now have concrete
-  evidence for delivery; this does not justify a thin `gha release show` alias.
-- **Later phases:** product analytics, a TUI dashboard, plugins, offline
-  synchronization, and additional providers such as GitLab and Azure DevOps.
+- **Workflow evaluation (TASK-018).** Reopen when a product decision or public
+  claim needs evidence. This includes the former TASK-019 terminal-effort study.
+- **Product analytics (TASK-013).** Reopen when there is a concrete product
+  question the workflow evaluations and lower-burden evidence cannot answer.
+- **Exploratory drafts.** Plugins (DRAFT-001), offline synchronisation
+  (DRAFT-002), additional providers (DRAFT-003), and a TUI dashboard (DRAFT-004)
+  need concrete workflow value before entering the delivery sequence.
+- **Raw release display.** Keep using `gh release view` for simple provider
+  inspection. GHA adds release status and asset verification.
 
 ## PR completion (TASK-012)
 
@@ -285,5 +256,5 @@ matched the short guide's 14/14 correctness on seven comparable scenarios;
 the short guide used 30% fewer tokens overall, but the prompts were designed
 around GHA's commands and PR inspection favored `gh`. A small independently
 written local test then supported compact default guidance with the detailed
-skill still installed. Next, test additional external repositories and
-independent provider tasks, then measure human terminal effort.
+skill still installed. TASK-018 retains both evaluation methods for a decision that
+needs further evidence. Agent and developer measurements remain distinct.

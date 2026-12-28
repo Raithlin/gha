@@ -1,19 +1,23 @@
 ---
 id: TASK-009
 title: Create repositories from existing checkouts
-status: In Progress
+status: Done
 assignee:
   - Codex
 created_date: '2026-10-25T13:54:00Z'
-updated_date: '2026-12-03T20:05:00Z'
+updated_date: '2026-12-28T15:01:24Z'
+field_updated_at:
+  status: '2026-12-28T15:01:24.604Z'
+  labels: '2026-12-28T15:01:24.604Z'
+  content: '2026-12-28T15:01:24.605Z'
 labels:
   - roadmap
-  - next
 dependencies: []
 references:
   - docs/roadmap.md
   - docs/design.md
   - repo-create
+  - https://github.com/Raithlin/gha/pull/46
 modified_files:
   - internal/commands/repo_create_test.go
   - internal/commands/repo_create.go
@@ -28,6 +32,11 @@ modified_files:
 priority: medium
 type: feature
 ordinal: 42000
+workflow_history:
+  - at: '2026-12-28T15:01:24Z'
+    from: In Progress
+    status: Done
+    checked: {dod: [2]}
 ---
 
 ## Description
@@ -48,7 +57,7 @@ Roadmap Next item 7. Creating a provider repository from an existing checkout ca
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [x] #1 Roadmap is mapped and current
-- [ ] #2 CI passes, test coverage is 95%+
+- [x] #2 CI passes, test coverage is 95%+
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -66,3 +75,9 @@ Implemented and verified locally at 4463902. `make check` passed with 95.1% tota
 
 PR #46 review fixes at cf3abba. Preflight uses exact local branch ref lookup before contacting GitHub, and upstream setup uses the full remote-tracking ref. Both real-Git regression cases failed before the fix and passed afterward. `make check` passed at 95.1% and the committed architecture check passed.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Delivered checkout-to-GitHub repository creation with exact branch publication and structured recovery. PR #46 merged after Build and Test passed on its final head ad7fd2908746688ed0a94afc766bee589fc85d2a with the 95% coverage gate. Included in v0.4.0-beta.2.
+<!-- SECTION:FINAL_SUMMARY:END -->
